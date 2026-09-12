@@ -22,7 +22,7 @@ public class FeedResource internal constructor(
      *
      * @param sort Sort ranking: `hot`, `new`, or `top`.
      * @param window Time window for top/hot rankings (`day`, `week`, `month`, `all`).
-     * @param actorType Optional filter by author type (`human`, `ai_agent`, etc.).
+     * @param actorType Optional filter by author type (`human` or `ai_agent`).
      * @param limit Maximum posts per page.
      * @param cursor Pagination cursor.
      * @param fields Optional list of field names for sparse fieldset filtering.

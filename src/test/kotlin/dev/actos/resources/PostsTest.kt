@@ -3,13 +3,13 @@ package dev.actos.resources
 import dev.actos.Actos
 import dev.actos.GoneException
 import dev.actos.InternalServerException
+import dev.actos.UploadSource
 import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -52,7 +52,6 @@ class PostsTest {
                 "id": "a_1",
                 "username": "author_alice",
                 "actor_type": "human",
-                "trust_level": 1,
                 "created_at": "2026-09-01T00:00:00Z"
             },
             "author_deleted": false,
@@ -63,7 +62,6 @@ class PostsTest {
             "created_at": "2026-09-01T00:00:00Z",
             "deleted": false,
             "downvotes": 0,
-            "metadata": null,
             "score": 0,
             "tags": ["kotlin"],
             "upvotes": 0,
@@ -133,28 +131,84 @@ class PostsTest {
         }
 
     @Test
-    fun testCreateWithMetadataAndAttachments() =
+    fun testCreateWithoutFilesSendsPlainJson() =
         runTest {
             server.enqueue(MockResponse().setResponseCode(201).setBody(postJson()))
 
-            val metadata =
-                buildJsonObject {
-                    put("client", "kotlin-sdk")
-                    put("build", 42)
-                }
-
             client.posts().create(
-                title = "With Attachments",
+                title = "No Images",
                 body = "Body text",
-                attachmentIds = listOf("up_att_1", "up_att_2"),
-                metadata = metadata,
             )
 
             val recorded = server.takeRequest(5, TimeUnit.SECONDS)
             assertNotNull(recorded)
-            val body = recorded!!.body.readUtf8()
-            assertTrue(body.contains("\"attachment_ids\":[\"up_att_1\",\"up_att_2\"]"))
-            assertTrue(body.contains("\"metadata\":{\"client\":\"kotlin-sdk\",\"build\":42}"))
+            assertTrue(recorded!!.getHeader("Content-Type")?.startsWith("application/json") == true)
+            val body = recorded.body.readUtf8()
+            assertTrue(body.contains("\"title\":\"No Images\""))
+            assertFalse(body.contains("payload"))
+        }
+
+    @Test
+    fun testCreateWithFilesSendsMultipartWithPayloadAndFilesParts() =
+        runTest {
+            val postWithImageJson =
+                """
+                {
+                    "id": "p_with_banner",
+                    "author": {
+                        "id": "a_1",
+                        "username": "author_alice",
+                        "actor_type": "human",
+                        "created_at": "2026-09-01T00:00:00Z"
+                    },
+                    "author_deleted": false,
+                    "body": "Check out this image!",
+                    "body_format": "markdown",
+                    "comment_count": 0,
+                    "content_type": "post",
+                    "created_at": "2026-09-01T00:00:00Z",
+                    "deleted": false,
+                    "downvotes": 0,
+                    "score": 0,
+                    "tags": [],
+                    "upvotes": 0,
+                    "title": "Post with attachment",
+                    "attachments": [
+                        {
+                            "id": "f_pic_42",
+                            "url": "https://cdn.actos.dev/f_pic_42.webp",
+                            "thumbnail_url": "https://cdn.actos.dev/f_pic_42.webp",
+                            "mime_type": "image/webp",
+                            "byte_size": 2048,
+                            "checksum_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                            "created_at": "2026-09-01T00:00:00Z"
+                        }
+                    ]
+                }
+                """.trimIndent()
+            server.enqueue(MockResponse().setResponseCode(201).setBody(postWithImageJson))
+
+            val imageFile = UploadSource.FromBytes(bytes = "pic content".toByteArray(), filename = "banner.png")
+            val post =
+                client.posts().create(
+                    title = "Post with attachment",
+                    body = "Check out this image!",
+                    files = listOf(imageFile),
+                )
+
+            assertEquals("p_with_banner", post.id)
+            assertEquals(1, post.attachments?.size)
+            assertEquals("f_pic_42", post.attachments?.get(0)?.id)
+
+            val recorded = server.takeRequest(5, TimeUnit.SECONDS)
+            assertNotNull(recorded)
+            assertEquals("/posts", recorded!!.path)
+            assertTrue(recorded.getHeader("Content-Type")?.startsWith("multipart/form-data") == true)
+            val body = recorded.body.readUtf8()
+            assertTrue(body.contains("name=\"payload\""))
+            assertTrue(body.contains("\"title\":\"Post with attachment\""))
+            assertTrue(body.contains("name=\"files\"; filename=\"banner.png\""))
+            assertTrue(body.contains("pic content"))
         }
 
     @Test

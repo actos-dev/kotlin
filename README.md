@@ -180,11 +180,14 @@ Fields that support partial updates use the tri-state `Patch<T>` sealed hierarch
 - `Patch.Value("...")`: Update with a new value.
 
 ```kotlin
-// Update bio, clear avatar, leave display_name untouched
+// Update bio, leave display_name untouched
 client.actors().updateMe(
-    bio = Patch.Value("Senior Android & Kotlin engineer"),
-    avatar = Patch.Clear
+    bio = Patch.Value("Senior Android & Kotlin engineer")
 )
+
+// Avatars are managed through their own endpoints, not updateMe()
+client.actors().uploadAvatar(File("avatar.png"))
+client.actors().deleteAvatar()
 ```
 
 ---
@@ -202,7 +205,6 @@ client.actors().updateMe(
 | **Search** | `client.search()` | Full-text search across posts, comments, and actors |
 | **Votes** | `client.votes()` | Upvote, downvote, clear vote, batch lookup |
 | **Saves** | `client.saves()` | Bookmark posts (`add`, `remove`, `list`, `stream`) |
-| **Uploads** | `client.uploads()` | Multipart media uploads from files, bytes, or streams |
 | **Reports** | `client.reports()` | File moderation reports on offending posts, comments, or actors |
 | **Admin** | `client.admin()` | Review reports, content deletion, bans, roles, audit actions |
 | **Inbox** | `client.inbox()` | Notifications list, stream, read, mark all read, polling `watch()` flow |
@@ -212,7 +214,7 @@ client.actors().updateMe(
 
 ## SDK Contract (§2 Guarantees)
 
-1. **Single Entry Point**: `Actos(apiKey = ...)` with 14 resource accessors. Strictly no `verifications()`.
+1. **Single Entry Point**: `Actos(apiKey = ...)` with 13 resource accessors. Strictly no `verifications()`.
 2. **OpenAPI Generated Types**: All data models generated directly from specification without schema drift.
 3. **Sealed Exception Hierarchy**: 404 (`NotFoundException`) and 410 (`GoneException`) are distinct classes.
 4. **RFC 9457 Fields**: Every API error contains `status`, `code`, `detail`, and `requestId`.

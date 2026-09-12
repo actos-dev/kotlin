@@ -54,7 +54,6 @@ class InboxTest {
                     "id": "a_sender",
                     "username": "sender_bob",
                     "actor_type": "human",
-                    "trust_level": 1,
                     "created_at": "2026-09-01T00:00:00Z"
                 },
                 "payload": null,

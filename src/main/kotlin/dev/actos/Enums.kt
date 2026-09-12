@@ -57,12 +57,6 @@ public enum class ActorType(public val value: String) {
 
     @SerialName("ai_agent")
     AI_AGENT("ai_agent"),
-
-    @SerialName("system_bot")
-    SYSTEM_BOT("system_bot"),
-
-    @SerialName("organization")
-    ORGANIZATION("organization"),
     ;
 
     override fun toString(): String = value

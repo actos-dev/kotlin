@@ -1,14 +1,12 @@
 package dev.actos.blocking
 
 import dev.actos.Page
-import dev.actos.UploadSource
 import dev.actos.model.AdminActionSummary
 import dev.actos.model.BanSummary
 import dev.actos.model.ContentSummary
 import dev.actos.model.MarkAllReadResponse
 import dev.actos.model.NotificationSummary
 import dev.actos.model.ReportSummary
-import dev.actos.model.UploadResponse
 import dev.actos.model.VoteResponse
 import dev.actos.resources.AdminActionsResource
 import dev.actos.resources.AdminBansResource
@@ -22,12 +20,9 @@ import dev.actos.resources.MetaResource
 import dev.actos.resources.MetaVersion
 import dev.actos.resources.ReportsResource
 import dev.actos.resources.SavesResource
-import dev.actos.resources.UploadsResource
 import dev.actos.resources.VotesResource
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonElement
-import java.io.File
-import java.io.InputStream
 
 public class BlockingVotesResource internal constructor(
     private val delegate: VotesResource,
@@ -72,35 +67,6 @@ public class BlockingSavesResource internal constructor(
         limit: Int? = null,
         fields: List<String>? = null,
     ): Iterable<ContentSummary> = delegate.stream(limit, fields).toBlockingIterable()
-}
-
-public class BlockingUploadsResource internal constructor(
-    private val delegate: UploadsResource,
-) {
-    public fun create(source: UploadSource): UploadResponse = runBlocking { delegate.create(source) }
-
-    public fun create(file: File): UploadResponse = runBlocking { delegate.create(file) }
-
-    @JvmOverloads
-    public fun create(
-        bytes: ByteArray,
-        filename: String = "upload.bin",
-    ): UploadResponse =
-        runBlocking {
-            delegate.create(bytes, filename)
-        }
-
-    @JvmOverloads
-    public fun create(
-        stream: InputStream,
-        filename: String = "upload.bin",
-        byteLength: Long? = null,
-    ): UploadResponse =
-        runBlocking {
-            delegate.create(stream, filename, byteLength)
-        }
-
-    public fun delete(id: String): Unit = runBlocking { delegate.delete(id) }
 }
 
 public class BlockingReportsResource internal constructor(

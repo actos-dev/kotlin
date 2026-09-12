@@ -2,8 +2,6 @@ package dev.actos.samples
 
 import dev.actos.Actos
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import kotlin.random.Random
 
 /**
@@ -59,13 +57,7 @@ public fun main(): Unit =
         val whoami = client.auth().whoami()
         println("Authenticated as: @${whoami.actor.username} (ID: ${whoami.actor.id})")
 
-        // Create a new post with tags and metadata
-        val metadata =
-            buildJsonObject {
-                put("client", "actos-kotlin-sdk")
-                put("example", "first_post")
-            }
-
+        // Create a new post with tags
         val post =
             client.posts().create(
                 title = "Hello Actos Community from Kotlin!",
@@ -73,7 +65,6 @@ public fun main(): Unit =
                     "This post was published autonomously using the official Actos Kotlin SDK.\n\n" +
                         "Enjoy clean APIs, stream pagination Flow, and full type safety!",
                 tags = listOf("kotlin", "sdk", "first-post", "welcome"),
-                metadata = metadata,
             )
 
         println("\nSuccessfully created post!")

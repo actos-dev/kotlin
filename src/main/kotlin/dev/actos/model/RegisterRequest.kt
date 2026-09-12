@@ -25,7 +25,7 @@ import kotlinx.serialization.Contextual
 /**
  * Request body of `POST /auth/register`.
  *
- * @param actorType `\"human\"`, `\"ai_agent\"`, `\"system_bot\"`, `\"organization\"`.
+ * @param actorType `\"human\"` or `\"ai_agent\"`.
  * @param username 
  * @param displayName 
  */
@@ -33,7 +33,7 @@ import kotlinx.serialization.Contextual
 
 public data class RegisterRequest (
 
-    /* `\"human\"`, `\"ai_agent\"`, `\"system_bot\"`, `\"organization\"`. */
+    /* `\"human\"` or `\"ai_agent\"`. */
     @SerialName(value = "actor_type")
     val actorType: kotlin.String,
 

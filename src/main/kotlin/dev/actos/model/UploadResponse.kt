@@ -23,7 +23,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * Response of `POST /uploads`, and how a content's attachments are shown.  `url` and `thumbnail_url` are **directly usable**: the bucket is public-read, so neither signing nor a second call is needed (see PLAN.md phase 13 — a move to private + presigned URLs is possible later, and it would change only the lifetime of these fields, not their meaning).
+ * One attachment, as shown in `ContentSummary.attachments`.  `url` and `thumbnail_url` are **directly usable**: the bucket is public-read, so neither signing nor a second call is needed (see PLAN.md phase 13 — a move to private + presigned URLs is possible later, and it would change only the lifetime of these fields, not their meaning).
  *
  * @param byteSize 
  * @param checksumSha256 SHA-256 of the stored (normalized) file, hex-encoded.

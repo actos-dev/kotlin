@@ -43,7 +43,6 @@ public class JavaInteropTest {
                 "    \"id\": \"a_java\",\n" +
                 "    \"username\": \"java_dev\",\n" +
                 "    \"actor_type\": \"human\",\n" +
-                "    \"trust_level\": 1,\n" +
                 "    \"created_at\": \"2026-09-01T00:00:00Z\"\n" +
                 "  },\n" +
                 "  \"key\": {\n" +
@@ -69,7 +68,6 @@ public class JavaInteropTest {
                 "    \"id\": \"a_1\",\n" +
                 "    \"username\": \"author_1\",\n" +
                 "    \"actor_type\": \"human\",\n" +
-                "    \"trust_level\": 1,\n" +
                 "    \"created_at\": \"2026-09-01T00:00:00Z\"\n" +
                 "  },\n" +
                 "  \"author_deleted\": false,\n" +
@@ -80,7 +78,6 @@ public class JavaInteropTest {
                 "  \"created_at\": \"2026-09-01T00:00:00Z\",\n" +
                 "  \"deleted\": false,\n" +
                 "  \"downvotes\": 0,\n" +
-                "  \"metadata\": null,\n" +
                 "  \"score\": 5,\n" +
                 "  \"tags\": [],\n" +
                 "  \"upvotes\": 5,\n" +

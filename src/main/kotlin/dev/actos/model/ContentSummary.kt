@@ -37,7 +37,6 @@ import kotlinx.serialization.Contextual
  * @param deleted When `true` this content is soft-deleted; `title`/`body` do not carry the real values (see the module documentation).
  * @param downvotes 
  * @param id The encoded external id (`c_7fGh2Kd`) — the raw `bigint` never leaks into it.
- * @param metadata 
  * @param score 
  * @param tags 
  * @param upvotes 
@@ -86,9 +85,6 @@ public data class ContentSummary (
     /* The encoded external id (`c_7fGh2Kd`) — the raw `bigint` never leaks into it. */
     @SerialName(value = "id")
     val id: kotlin.String,
-
-    @Contextual @SerialName(value = "metadata")
-    val metadata: kotlin.Any?,
 
     @SerialName(value = "score")
     val score: kotlin.Int,

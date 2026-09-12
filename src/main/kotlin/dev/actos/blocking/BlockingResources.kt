@@ -6,9 +6,11 @@ import dev.actos.Page
 import dev.actos.Patch
 import dev.actos.SearchType
 import dev.actos.Sort
+import dev.actos.UploadSource
 import dev.actos.model.ActorProfileResponse
 import dev.actos.model.ActorSummary
 import dev.actos.model.ApiKeySummary
+import dev.actos.model.AvatarResponse
 import dev.actos.model.CommentDetailResponse
 import dev.actos.model.CommentNodeResponse
 import dev.actos.model.ContentSummary
@@ -27,7 +29,8 @@ import dev.actos.resources.PostsResource
 import dev.actos.resources.SearchResource
 import dev.actos.resources.TagsResource
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.json.JsonElement
+import java.io.File
+import java.io.InputStream
 import java.util.UUID
 
 public class BlockingAuthResource internal constructor(
@@ -93,21 +96,44 @@ public class BlockingActorsResource internal constructor(
     public fun updateMe(
         displayName: Patch<String> = Patch.Unchanged,
         bio: Patch<String> = Patch.Unchanged,
-        avatar: Patch<String> = Patch.Unchanged,
     ): ActorSummary =
         runBlocking {
-            delegate.updateMe(displayName, bio, avatar)
+            delegate.updateMe(displayName, bio)
         }
 
     @JvmOverloads
     public fun updateMe(
         displayName: String? = null,
         bio: String? = null,
-        avatar: String? = null,
     ): ActorSummary =
         runBlocking {
-            delegate.updateMe(displayName, bio, avatar)
+            delegate.updateMe(displayName, bio)
         }
+
+    public fun uploadAvatar(source: UploadSource): AvatarResponse = runBlocking { delegate.uploadAvatar(source) }
+
+    public fun uploadAvatar(file: File): AvatarResponse = runBlocking { delegate.uploadAvatar(file) }
+
+    @JvmOverloads
+    public fun uploadAvatar(
+        bytes: ByteArray,
+        filename: String = "avatar.bin",
+    ): AvatarResponse =
+        runBlocking {
+            delegate.uploadAvatar(bytes, filename)
+        }
+
+    @JvmOverloads
+    public fun uploadAvatar(
+        stream: InputStream,
+        filename: String = "avatar.bin",
+        byteLength: Long? = null,
+    ): AvatarResponse =
+        runBlocking {
+            delegate.uploadAvatar(stream, filename, byteLength)
+        }
+
+    public fun deleteAvatar(): Unit = runBlocking { delegate.deleteAvatar() }
 
     @JvmOverloads
     public fun deleteMe(password: String? = null): Unit = runBlocking { delegate.deleteMe(password) }
@@ -195,12 +221,11 @@ public class BlockingPostsResource internal constructor(
         title: String,
         body: String,
         tags: List<String> = emptyList(),
-        attachmentIds: List<String>? = null,
-        metadata: JsonElement? = null,
+        files: List<UploadSource> = emptyList(),
         idempotencyKey: String? = UUID.randomUUID().toString(),
     ): ContentSummary =
         runBlocking {
-            delegate.create(title, body, tags, attachmentIds, metadata, idempotencyKey)
+            delegate.create(title, body, tags, files, idempotencyKey)
         }
 
     @JvmOverloads
@@ -233,11 +258,11 @@ public class BlockingCommentsResource internal constructor(
         postId: String,
         body: String,
         parentId: String? = null,
-        attachmentIds: List<String>? = null,
+        files: List<UploadSource> = emptyList(),
         idempotencyKey: String? = UUID.randomUUID().toString(),
     ): ContentSummary =
         runBlocking {
-            delegate.create(postId, body, parentId, attachmentIds, idempotencyKey)
+            delegate.create(postId, body, parentId, files, idempotencyKey)
         }
 
     @JvmOverloads

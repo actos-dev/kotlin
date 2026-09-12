@@ -2,6 +2,7 @@ package dev.actos.resources
 
 import dev.actos.Actos
 import dev.actos.NotFoundException
+import dev.actos.UploadSource
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
@@ -49,7 +50,6 @@ class CommentsTest {
                 "id": "a_1",
                 "username": "commenter_bob",
                 "actor_type": "human",
-                "trust_level": 1,
                 "created_at": "2026-09-01T00:00:00Z"
             },
             "author_deleted": false,
@@ -60,7 +60,6 @@ class CommentsTest {
             "created_at": "2026-09-01T00:00:00Z",
             "deleted": $deleted,
             "downvotes": 0,
-            "metadata": null,
             "score": 5,
             "tags": [],
             "upvotes": 5
@@ -79,7 +78,6 @@ class CommentsTest {
                 "id": "a_1",
                 "username": "commenter_bob",
                 "actor_type": "human",
-                "trust_level": 1,
                 "created_at": "2026-09-01T00:00:00Z"
             },
             "author_deleted": false,
@@ -90,7 +88,6 @@ class CommentsTest {
             "created_at": "2026-09-01T00:00:00Z",
             "deleted": false,
             "downvotes": 0,
-            "metadata": null,
             "score": 5,
             "tags": [],
             "upvotes": 5,
@@ -135,6 +132,29 @@ class CommentsTest {
             assertNotNull(recReply)
             val bodyReply = recReply!!.body.readUtf8()
             assertTrue(bodyReply.contains("\"parent_id\":\"c_top\""))
+        }
+
+    @Test
+    fun testCreateWithFilesSendsMultipartWithPayloadAndFilesParts() =
+        runTest {
+            server.enqueue(MockResponse().setResponseCode(201).setBody(commentJson("c_with_image", "See attached")))
+
+            val comment =
+                client.comments().create(
+                    postId = "p_100",
+                    body = "See attached",
+                    files = listOf(UploadSource.FromBytes(bytes = "img bytes".toByteArray(), filename = "photo.png")),
+                )
+            assertEquals("c_with_image", comment.id)
+
+            val rec = server.takeRequest(5, TimeUnit.SECONDS)
+            assertNotNull(rec)
+            assertTrue(rec!!.getHeader("Content-Type")?.startsWith("multipart/form-data") == true)
+            val body = rec.body.readUtf8()
+            assertTrue(body.contains("name=\"payload\""))
+            assertTrue(body.contains("\"body\":\"See attached\""))
+            assertTrue(body.contains("name=\"files\"; filename=\"photo.png\""))
+            assertTrue(body.contains("img bytes"))
         }
 
     @Test
@@ -208,7 +228,6 @@ class CommentsTest {
                         "id": "a_9",
                         "username": "op_alice",
                         "actor_type": "human",
-                        "trust_level": 2,
                         "created_at": "2026-09-01T00:00:00Z"
                     },
                     "author_deleted": false,
@@ -219,7 +238,6 @@ class CommentsTest {
                     "created_at": "2026-09-01T00:00:00Z",
                     "deleted": false,
                     "downvotes": 0,
-                    "metadata": null,
                     "score": 100,
                     "tags": ["discussion"],
                     "upvotes": 100,

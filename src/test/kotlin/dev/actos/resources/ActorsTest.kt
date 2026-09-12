@@ -48,7 +48,6 @@ class ActorsTest {
             "id": "$id",
             "username": "$username",
             "actor_type": "human",
-            "trust_level": 1,
             "created_at": "2026-09-01T00:00:00Z"
         }
         """.trimIndent()
@@ -69,7 +68,6 @@ class ActorsTest {
             "created_at": "2026-09-01T00:00:00Z",
             "deleted": false,
             "downvotes": 0,
-            "metadata": null,
             "score": 10,
             "tags": ["kotlin"],
             "upvotes": 10,
@@ -175,33 +173,63 @@ class ActorsTest {
             server.enqueue(MockResponse().setResponseCode(200).setBody(updatedJson))
             client.actors().updateMe(
                 displayName = Patch.Value("New Name"),
-                avatar = Patch.Unchanged,
+                bio = Patch.Unchanged,
             )
             val req1 = server.takeRequest(5, TimeUnit.SECONDS)
             assertNotNull(req1)
             val body1 = req1!!.body.readUtf8()
             assertTrue(body1.contains("\"display_name\":\"New Name\""))
-            assertFalse(body1.contains("\"avatar\""))
+            assertFalse(body1.contains("\"bio\""))
 
             // 2. Clear: explicit null
             server.enqueue(MockResponse().setResponseCode(200).setBody(updatedJson))
             client.actors().updateMe(
-                avatar = Patch.Clear,
+                bio = Patch.Clear,
             )
             val req2 = server.takeRequest(5, TimeUnit.SECONDS)
             assertNotNull(req2)
             val body2 = req2!!.body.readUtf8()
-            assertTrue(body2.contains("\"avatar\":null"))
+            assertTrue(body2.contains("\"bio\":null"))
 
             // 3. Value: explicit value
             server.enqueue(MockResponse().setResponseCode(200).setBody(updatedJson))
             client.actors().updateMe(
-                avatar = Patch.Value("up_new_avatar_123"),
+                bio = Patch.Value("Kotlin SDK maintainer"),
             )
             val req3 = server.takeRequest(5, TimeUnit.SECONDS)
             assertNotNull(req3)
             val body3 = req3!!.body.readUtf8()
-            assertTrue(body3.contains("\"avatar\":\"up_new_avatar_123\""))
+            assertTrue(body3.contains("\"bio\":\"Kotlin SDK maintainer\""))
+        }
+
+    @Test
+    fun testUploadAndDeleteAvatar() =
+        runTest {
+            // Upload from bytes
+            server.enqueue(
+                MockResponse().setResponseCode(201)
+                    .setBody("""{"avatar_url":"https://cdn.actos.dev/avatars/my_user.webp"}"""),
+            )
+            val uploaded = client.actors().uploadAvatar("fake png bytes".toByteArray(), filename = "avatar.png")
+            assertEquals("https://cdn.actos.dev/avatars/my_user.webp", uploaded.avatarUrl)
+
+            val recUpload = server.takeRequest(5, TimeUnit.SECONDS)
+            assertNotNull(recUpload)
+            assertEquals("POST", recUpload!!.method)
+            assertEquals("/actors/me/avatar", recUpload.path)
+            assertTrue(recUpload.getHeader("Content-Type")?.startsWith("multipart/form-data") == true)
+            val uploadBody = recUpload.body.readUtf8()
+            assertTrue(uploadBody.contains("name=\"file\"; filename=\"avatar.png\""))
+            assertTrue(uploadBody.contains("fake png bytes"))
+
+            // Delete
+            server.enqueue(MockResponse().setResponseCode(204))
+            client.actors().deleteAvatar()
+
+            val recDelete = server.takeRequest(5, TimeUnit.SECONDS)
+            assertNotNull(recDelete)
+            assertEquals("DELETE", recDelete!!.method)
+            assertEquals("/actors/me/avatar", recDelete.path)
         }
 
     @Test

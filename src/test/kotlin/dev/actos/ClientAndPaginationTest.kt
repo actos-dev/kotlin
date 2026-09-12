@@ -84,7 +84,6 @@ class ClientAndPaginationTest {
         assertNotNull(client.feed())
         assertNotNull(client.votes())
         assertNotNull(client.saves())
-        assertNotNull(client.uploads())
         assertNotNull(client.reports())
         assertNotNull(client.admin())
         assertNotNull(client.inbox())

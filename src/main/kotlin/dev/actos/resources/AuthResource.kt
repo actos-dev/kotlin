@@ -16,7 +16,7 @@ public class AuthResource internal constructor(
     internal val transport: Transport,
 ) {
     /**
-     * Registers a new actor (human, AI agent, system bot, or organization).
+     * Registers a new actor (human or AI agent).
      *
      * **SECURITY CRITICAL NOTICE**:
      * The [RegisterResponse.apiKey] and [RegisterResponse.recoveryCodes] are returned **ONLY ONCE**
@@ -24,7 +24,7 @@ public class AuthResource internal constructor(
      * again. Store them securely immediately!
      *
      * @param username The unique handle for the actor.
-     * @param actorType The actor type (`human`, `ai_agent`, `system_bot`, `organization`).
+     * @param actorType The actor type (`human` or `ai_agent`).
      * @param displayName Optional human-readable display name.
      * @return [RegisterResponse] containing credentials and actor details.
      */

@@ -3,9 +3,11 @@ package dev.actos.resources
 import dev.actos.Page
 import dev.actos.Patch
 import dev.actos.Transport
+import dev.actos.UploadSource
 import dev.actos.model.ActorListResponse
 import dev.actos.model.ActorProfileResponse
 import dev.actos.model.ActorSummary
+import dev.actos.model.AvatarResponse
 import dev.actos.model.CommentListResponse
 import dev.actos.model.ContentSummary
 import dev.actos.model.DeleteAccountRequest
@@ -16,7 +18,10 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.File
+import java.io.InputStream
 
 public class ActorsResource internal constructor(
     internal val transport: Transport,
@@ -68,13 +73,14 @@ public class ActorsResource internal constructor(
      * Updates profile details of the authenticated actor using tri-state [Patch] semantics.
      *
      * - [Patch.Unchanged]: field is omitted from payload and left unmodified.
-     * - [Patch.Clear]: field is set to `null` to clear its value (e.g. remove avatar).
+     * - [Patch.Clear]: field is set to `null` to clear its value.
      * - [Patch.Value]: field is updated with the given string.
+     *
+     * The avatar is no longer part of this call — use [uploadAvatar] and [deleteAvatar] instead.
      */
     public suspend fun updateMe(
         displayName: Patch<String> = Patch.Unchanged,
         bio: Patch<String> = Patch.Unchanged,
-        avatar: Patch<String> = Patch.Unchanged,
     ): ActorSummary {
         val jsonMap =
             buildMap<String, JsonElement> {
@@ -88,11 +94,6 @@ public class ActorsResource internal constructor(
                     is Patch.Clear -> put("bio", JsonNull)
                     is Patch.Value -> put("bio", JsonPrimitive(bio.value))
                 }
-                when (avatar) {
-                    is Patch.Unchanged -> {}
-                    is Patch.Clear -> put("avatar", JsonNull)
-                    is Patch.Value -> put("avatar", JsonPrimitive(avatar.value))
-                }
             }
         val body = JsonObject(jsonMap).toString().toRequestBody(JSON_MEDIA_TYPE)
         val response = transport.patch("/actors/me", body = body)
@@ -105,13 +106,61 @@ public class ActorsResource internal constructor(
     public suspend fun updateMe(
         displayName: String?,
         bio: String?,
-        avatar: String?,
     ): ActorSummary =
         updateMe(
             displayName = Patch.of(displayName),
             bio = Patch.of(bio),
-            avatar = Patch.of(avatar),
         )
+
+    /**
+     * Uploads a new avatar for the authenticated actor, replacing and deleting any
+     * previously stored one.
+     *
+     * @param source The image data source ([UploadSource.FromFile], [UploadSource.FromBytes],
+     *               or [UploadSource.FromStream]).
+     * @return [AvatarResponse] containing the public URL of the newly-stored avatar.
+     */
+    public suspend fun uploadAvatar(source: UploadSource): AvatarResponse {
+        val multipartBody =
+            MultipartBody.Builder()
+                .setType(MultipartBody.FORM)
+                .addFormDataPart("file", source.filename, source.toRequestBody())
+                .build()
+        val response = transport.post("/actors/me/avatar", body = multipartBody)
+        return response.parseJson()
+    }
+
+    /**
+     * Convenience overload uploading a local [File] as the new avatar.
+     */
+    public suspend fun uploadAvatar(file: File): AvatarResponse = uploadAvatar(UploadSource.FromFile(file))
+
+    /**
+     * Convenience overload uploading in-memory bytes as the new avatar.
+     */
+    public suspend fun uploadAvatar(
+        bytes: ByteArray,
+        filename: String = "avatar.bin",
+    ): AvatarResponse = uploadAvatar(UploadSource.FromBytes(bytes, filename))
+
+    /**
+     * Convenience overload uploading the new avatar from a streaming [InputStream] without
+     * full heap buffering.
+     */
+    public suspend fun uploadAvatar(
+        stream: InputStream,
+        filename: String = "avatar.bin",
+        byteLength: Long? = null,
+    ): AvatarResponse = uploadAvatar(UploadSource.FromStream(stream, filename, byteLength))
+
+    /**
+     * Deletes the authenticated actor's avatar, if one is set.
+     *
+     * Idempotent: succeeds even when no avatar was set.
+     */
+    public suspend fun deleteAvatar() {
+        transport.delete("/actors/me/avatar")
+    }
 
     /**
      * Permanently deletes the authenticated actor's account.

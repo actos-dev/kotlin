@@ -12,7 +12,6 @@ import dev.actos.resources.ReportsResource
 import dev.actos.resources.SavesResource
 import dev.actos.resources.SearchResource
 import dev.actos.resources.TagsResource
-import dev.actos.resources.UploadsResource
 import dev.actos.resources.VotesResource
 import okhttp3.Headers
 import okhttp3.OkHttpClient
@@ -58,7 +57,6 @@ public class Actos(
     private val feedResource: FeedResource by lazy { FeedResource(transport) }
     private val votesResource: VotesResource by lazy { VotesResource(transport) }
     private val savesResource: SavesResource by lazy { SavesResource(transport) }
-    private val uploadsResource: UploadsResource by lazy { UploadsResource(transport) }
     private val reportsResource: ReportsResource by lazy { ReportsResource(transport) }
     private val adminResource: AdminResource by lazy { AdminResource(transport) }
     private val inboxResource: InboxResource by lazy { InboxResource(transport) }
@@ -81,8 +79,6 @@ public class Actos(
     public fun votes(): VotesResource = votesResource
 
     public fun saves(): SavesResource = savesResource
-
-    public fun uploads(): UploadsResource = uploadsResource
 
     public fun reports(): ReportsResource = reportsResource
 

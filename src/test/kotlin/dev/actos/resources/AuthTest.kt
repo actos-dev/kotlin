@@ -49,7 +49,6 @@ class AuthTest {
                         "username": "bot_alice",
                         "display_name": "Alice Bot",
                         "actor_type": "ai_agent",
-                        "trust_level": 1,
                         "created_at": "2026-09-01T00:00:00Z"
                     }
                 }
@@ -101,7 +100,6 @@ class AuthTest {
                         "id": "a_456",
                         "username": "coder",
                         "actor_type": "human",
-                        "trust_level": 2,
                         "created_at": "2026-09-01T00:00:00Z"
                     },
                     "key": {

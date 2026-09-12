@@ -23,10 +23,9 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * Request body of `POST /posts/{id}/comments`.
+ * Request body of `POST /posts/{id}/comments`.  Same JSON-vs-multipart split as [`CreatePostRequest`] — see that type's documentation.
  *
  * @param body 
- * @param attachmentIds Attachment ids returned by `POST /uploads`. Only uploads that belong to the caller and are not yet attached to any content are accepted.
  * @param parentId When omitted the comment becomes a direct child of the post; when given it becomes a reply to that comment. In external id form (`c_...`).
  */
 @Serializable
@@ -35,10 +34,6 @@ public data class CreateCommentRequest (
 
     @SerialName(value = "body")
     val body: kotlin.String,
-
-    /* Attachment ids returned by `POST /uploads`. Only uploads that belong to the caller and are not yet attached to any content are accepted. */
-    @SerialName(value = "attachment_ids")
-    val attachmentIds: kotlin.collections.List<kotlin.String>? = null,
 
     /* When omitted the comment becomes a direct child of the post; when given it becomes a reply to that comment. In external id form (`c_...`). */
     @SerialName(value = "parent_id")

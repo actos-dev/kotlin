@@ -57,7 +57,6 @@ class InteractionsTest {
                 "id": "a_1",
                 "username": "author_alice",
                 "actor_type": "human",
-                "trust_level": 1,
                 "created_at": "2026-09-01T00:00:00Z"
             },
             "author_deleted": false,
@@ -68,7 +67,6 @@ class InteractionsTest {
             "created_at": "2026-09-01T00:00:00Z",
             "deleted": false,
             "downvotes": 0,
-            "metadata": null,
             "score": 10,
             "tags": ["kotlin"],
             "upvotes": 10,

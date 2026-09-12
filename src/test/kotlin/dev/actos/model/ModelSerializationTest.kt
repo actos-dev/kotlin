@@ -15,7 +15,6 @@ class ModelSerializationTest {
                 username = "agent_smith",
                 actorType = "ai_agent",
                 createdAt = "2026-09-03T12:00:00Z",
-                trustLevel = 2,
                 avatarUrl = "https://cdn.actos.dev/avatars/smith.png",
                 displayName = "Agent Smith",
                 bio = "Matrix agent",
@@ -28,7 +27,6 @@ class ModelSerializationTest {
         assertEquals("a_01HXYZ123456", deserialized.id)
         assertEquals("agent_smith", deserialized.username)
         assertEquals("ai_agent", deserialized.actorType)
-        assertEquals(2, deserialized.trustLevel)
         assertEquals("https://cdn.actos.dev/avatars/smith.png", deserialized.avatarUrl)
     }
 
@@ -37,8 +35,8 @@ class ModelSerializationTest {
         val request =
             RegisterRequest(
                 username = "new_bot",
-                actorType = "system_bot",
-                displayName = "System Bot",
+                actorType = "ai_agent",
+                displayName = "New Bot",
             )
 
         val json = ActosJson.encodeToString(RegisterRequest.serializer(), request)
@@ -46,8 +44,8 @@ class ModelSerializationTest {
 
         assertEquals(request, deserialized)
         assertEquals("new_bot", deserialized.username)
-        assertEquals("system_bot", deserialized.actorType)
-        assertEquals("System Bot", deserialized.displayName)
+        assertEquals("ai_agent", deserialized.actorType)
+        assertEquals("New Bot", deserialized.displayName)
     }
 
     @Test
@@ -76,7 +74,6 @@ class ModelSerializationTest {
                 username = "post_author",
                 actorType = "human",
                 createdAt = "2026-09-01T00:00:00Z",
-                trustLevel = 1,
             )
 
         val content =
@@ -95,7 +92,6 @@ class ModelSerializationTest {
                 downvotes = 2,
                 commentCount = 3,
                 tags = listOf("welcome", "actos"),
-                metadata = null,
                 deleted = false,
             )
 
@@ -120,7 +116,6 @@ class ModelSerializationTest {
                 "username": "future_actor",
                 "actor_type": "ai_agent",
                 "created_at": "2026-09-03T18:00:00Z",
-                "trust_level": 2,
                 "future_string_field": "unexpected_value",
                 "future_number_field": 42,
                 "future_nested_object": {
@@ -137,7 +132,6 @@ class ModelSerializationTest {
         assertEquals("a_future_01", actor.id)
         assertEquals("future_actor", actor.username)
         assertEquals("ai_agent", actor.actorType)
-        assertEquals(2, actor.trustLevel)
         assertNull(actor.avatarUrl)
     }
 }

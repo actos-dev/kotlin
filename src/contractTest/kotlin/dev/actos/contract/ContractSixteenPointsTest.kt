@@ -42,7 +42,7 @@ class ContractSixteenPointsTest {
         server.shutdown()
     }
 
-    // Point 1: Single entry point with 14 resource accessors, strictly no verifications()
+    // Point 1: Single entry point with 13 resource accessors, strictly no verifications()
     @Test
     fun testPoint1_SingleEntryPointAndResources() {
         val client = Actos(baseUrl = server.url("/").toString().removeSuffix("/"), apiKey = "test-key")
@@ -56,7 +56,6 @@ class ContractSixteenPointsTest {
         assertNotNull(client.feed())
         assertNotNull(client.votes())
         assertNotNull(client.saves())
-        assertNotNull(client.uploads())
         assertNotNull(client.reports())
         assertNotNull(client.admin())
         assertNotNull(client.inbox())
@@ -227,7 +226,7 @@ class ContractSixteenPointsTest {
                 """
                 {
                     "id": "p_1",
-                    "author": {"id":"a_1","username":"dev","actor_type":"human","trust_level":1,"created_at":"2026-09-01T00:00:00Z"},
+                    "author": {"id":"a_1","username":"dev","actor_type":"human","created_at":"2026-09-01T00:00:00Z"},
                     "author_deleted": false,
                     "body": "Text",
                     "body_format": "markdown",
@@ -236,7 +235,6 @@ class ContractSixteenPointsTest {
                     "created_at": "2026-09-01T00:00:00Z",
                     "deleted": false,
                     "downvotes": 0,
-                    "metadata": null,
                     "score": 0,
                     "tags": [],
                     "upvotes": 0,
@@ -302,7 +300,7 @@ class ContractSixteenPointsTest {
                     {
                         "id": "p_1",
                         "title": "T",
-                        "author": {"id":"a_1","username":"u","actor_type":"human","trust_level":1,"created_at":"2026-09-01T00:00:00Z"},
+                        "author": {"id":"a_1","username":"u","actor_type":"human","created_at":"2026-09-01T00:00:00Z"},
                         "author_deleted": false,
                         "body": "B",
                         "body_format": "markdown",
@@ -311,7 +309,6 @@ class ContractSixteenPointsTest {
                         "created_at": "2026-09-01T00:00:00Z",
                         "deleted": false,
                         "downvotes": 0,
-                        "metadata": null,
                         "score": 0,
                         "tags": [],
                         "upvotes": 0
@@ -391,7 +388,7 @@ class ContractSixteenPointsTest {
             """
             {
                 "id": "p_future",
-                "author": {"id":"a_1","username":"dev","actor_type":"human","trust_level":1,"created_at":"2026-09-01T00:00:00Z"},
+                "author": {"id":"a_1","username":"dev","actor_type":"human","created_at":"2026-09-01T00:00:00Z"},
                 "author_deleted": false,
                 "body": "Future post",
                 "body_format": "markdown",
@@ -400,7 +397,6 @@ class ContractSixteenPointsTest {
                 "created_at": "2026-09-01T00:00:00Z",
                 "deleted": false,
                 "downvotes": 0,
-                "metadata": null,
                 "score": 0,
                 "tags": [],
                 "upvotes": 0,

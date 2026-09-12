@@ -49,7 +49,6 @@ public class BlockingActos(
     private val feedResource by lazy { BlockingFeedResource(delegate.feed()) }
     private val votesResource by lazy { BlockingVotesResource(delegate.votes()) }
     private val savesResource by lazy { BlockingSavesResource(delegate.saves()) }
-    private val uploadsResource by lazy { BlockingUploadsResource(delegate.uploads()) }
     private val reportsResource by lazy { BlockingReportsResource(delegate.reports()) }
     private val adminResource by lazy { BlockingAdminResource(delegate.admin()) }
     private val inboxResource by lazy { BlockingInboxResource(delegate.inbox()) }
@@ -75,8 +74,6 @@ public class BlockingActos(
     public fun votes(): BlockingVotesResource = votesResource
 
     public fun saves(): BlockingSavesResource = savesResource
-
-    public fun uploads(): BlockingUploadsResource = uploadsResource
 
     public fun reports(): BlockingReportsResource = reportsResource
 

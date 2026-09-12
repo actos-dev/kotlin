@@ -1,14 +1,15 @@
 package dev.actos.resources
 
 import dev.actos.ActosJson
+import dev.actos.UploadSource
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
@@ -17,6 +18,28 @@ internal val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
 
 internal inline fun <reified T> T.toJsonRequestBody(): RequestBody =
     ActosJson.encodeToString(this).toRequestBody(JSON_MEDIA_TYPE)
+
+internal inline fun <reified T> T.toJsonString(): String = ActosJson.encodeToString(this)
+
+/**
+ * Builds the `multipart/form-data` alternative to a plain JSON post/comment creation body:
+ * one `payload` part carrying the same JSON, plus one `files` part per image.
+ *
+ * Only used when [files] is non-empty; callers keep sending plain `application/json` otherwise.
+ */
+internal fun buildContentMultipartBody(
+    payloadJson: String,
+    files: List<UploadSource>,
+): MultipartBody {
+    val builder =
+        MultipartBody.Builder()
+            .setType(MultipartBody.FORM)
+            .addPart(MultipartBody.Part.createFormData("payload", null, payloadJson.toRequestBody(JSON_MEDIA_TYPE)))
+    for (file in files) {
+        builder.addFormDataPart("files", file.filename, file.toRequestBody())
+    }
+    return builder.build()
+}
 
 internal fun normalizeSparseContent(element: JsonElement): JsonElement =
     when (element) {
@@ -34,7 +57,6 @@ internal fun normalizeSparseContent(element: JsonElement): JsonElement =
                             "username" to JsonPrimitive(""),
                             "actor_type" to JsonPrimitive("human"),
                             "created_at" to JsonPrimitive(""),
-                            "trust_level" to JsonPrimitive(0),
                         ),
                     ),
                 )
@@ -46,7 +68,6 @@ internal fun normalizeSparseContent(element: JsonElement): JsonElement =
                 map.putIfAbsent("created_at", JsonPrimitive(""))
                 map.putIfAbsent("deleted", JsonPrimitive(false))
                 map.putIfAbsent("downvotes", JsonPrimitive(0))
-                map.putIfAbsent("metadata", JsonNull)
                 map.putIfAbsent("score", JsonPrimitive(0))
                 map.putIfAbsent("tags", JsonArray(emptyList()))
                 map.putIfAbsent("upvotes", JsonPrimitive(0))
