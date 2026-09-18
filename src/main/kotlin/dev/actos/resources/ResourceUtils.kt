@@ -68,6 +68,7 @@ internal fun normalizeSparseContent(element: JsonElement): JsonElement =
                 map.putIfAbsent("created_at", JsonPrimitive(""))
                 map.putIfAbsent("deleted", JsonPrimitive(false))
                 map.putIfAbsent("downvotes", JsonPrimitive(0))
+                map.putIfAbsent("is_cross_post", JsonPrimitive(false))
                 map.putIfAbsent("score", JsonPrimitive(0))
                 map.putIfAbsent("tags", JsonArray(emptyList()))
                 map.putIfAbsent("upvotes", JsonPrimitive(0))

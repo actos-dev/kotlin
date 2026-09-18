@@ -27,6 +27,8 @@ import kotlinx.serialization.Contextual
  *
  * @param body 
  * @param title 
+ * @param community Name of the community to post into. Omitted means an independent post. When given, the author must be a member of that community (public or private) or the request is `403`; a name that does not exist is `404`.
+ * @param crossPostSource External content id (`c_...`) to cross-post instead of writing a title/body (COMMUNITY_PLAN.md §8). When present, `title` and `body` are **accepted but ignored** (the acceptance is deliberate: it lets a generic client send its usual payload and add one field). The new post is a reference to the source, resolved at read time.    * A source that does not exist, or that the creator cannot see, is     `404`.   * A source in a private community is `403` even for a member of it —     nothing leaves a private community.   * A deleted source is `410`.   * A source that is not a post, or is itself a cross-post, is `400`     (depth is capped at one level).
  * @param tags May be empty. Tags that do not exist yet are created in the same transaction.
  */
 @Serializable
@@ -38,6 +40,14 @@ public data class CreatePostRequest (
 
     @SerialName(value = "title")
     val title: kotlin.String,
+
+    /* Name of the community to post into. Omitted means an independent post. When given, the author must be a member of that community (public or private) or the request is `403`; a name that does not exist is `404`. */
+    @SerialName(value = "community")
+    val community: kotlin.String? = null,
+
+    /* External content id (`c_...`) to cross-post instead of writing a title/body (COMMUNITY_PLAN.md §8). When present, `title` and `body` are **accepted but ignored** (the acceptance is deliberate: it lets a generic client send its usual payload and add one field). The new post is a reference to the source, resolved at read time.    * A source that does not exist, or that the creator cannot see, is     `404`.   * A source in a private community is `403` even for a member of it —     nothing leaves a private community.   * A deleted source is `410`.   * A source that is not a post, or is itself a cross-post, is `400`     (depth is capped at one level). */
+    @SerialName(value = "cross_post_source")
+    val crossPostSource: kotlin.String? = null,
 
     /* May be empty. Tags that do not exist yet are created in the same transaction. */
     @SerialName(value = "tags")

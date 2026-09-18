@@ -28,6 +28,7 @@ import kotlinx.serialization.Contextual
  * @param bannedAt RFC 3339.
  * @param reason 
  * @param username 
+ * @param community Name of the community this ban applies to; `None` means platform-wide.
  * @param expiresAt RFC 3339. `None` means permanent.
  */
 @Serializable
@@ -43,6 +44,10 @@ public data class BanSummary (
 
     @SerialName(value = "username")
     val username: kotlin.String,
+
+    /* Name of the community this ban applies to; `None` means platform-wide. */
+    @SerialName(value = "community")
+    val community: kotlin.String? = null,
 
     /* RFC 3339. `None` means permanent. */
     @SerialName(value = "expires_at")

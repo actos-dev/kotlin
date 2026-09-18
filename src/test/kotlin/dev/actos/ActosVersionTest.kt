@@ -6,6 +6,6 @@ import org.junit.jupiter.api.Test
 class ActosVersionTest {
     @Test
     fun `version should match expected version`() {
-        assertEquals("0.1.0", ActosVersion.VERSION)
+        assertEquals("0.3.0", ActosVersion.VERSION)
     }
 }

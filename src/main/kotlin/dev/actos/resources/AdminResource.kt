@@ -9,7 +9,7 @@ import dev.actos.model.CreateBanRequest
 import dev.actos.model.ModerateDeleteRequest
 import dev.actos.model.ReportListResponse
 import dev.actos.model.ReportSummary
-import dev.actos.model.SetRoleRequest
+import dev.actos.model.SetPermissionRequest
 import dev.actos.model.UpdateReportRequest
 import dev.actos.paginateFlow
 import kotlinx.coroutines.flow.Flow
@@ -20,7 +20,7 @@ public class AdminResource internal constructor(
     private val reportsResource: AdminReportsResource by lazy { AdminReportsResource(transport) }
     private val contentsResource: AdminContentsResource by lazy { AdminContentsResource(transport) }
     private val bansResource: AdminBansResource by lazy { AdminBansResource(transport) }
-    private val rolesResource: AdminRolesResource by lazy { AdminRolesResource(transport) }
+    private val permissionsResource: AdminPermissionsResource by lazy { AdminPermissionsResource(transport) }
     private val actionsResource: AdminActionsResource by lazy { AdminActionsResource(transport) }
 
     public fun reports(): AdminReportsResource = reportsResource
@@ -29,7 +29,7 @@ public class AdminResource internal constructor(
 
     public fun bans(): AdminBansResource = bansResource
 
-    public fun roles(): AdminRolesResource = rolesResource
+    public fun permissions(): AdminPermissionsResource = permissionsResource
 
     public fun actions(): AdminActionsResource = actionsResource
 }
@@ -138,17 +138,25 @@ public class AdminBansResource internal constructor(
      * @param username The username of the actor to ban.
      * @param reason The reason for the ban.
      * @param expiresAt Optional expiration timestamp (RFC 3339). If omitted, the ban is permanent.
+     * @param community Optional community name for a community-scoped ban. Omitted means a
+     *                  platform-wide ban.
+     * @param deletePosts Also queue the deletion of this actor's posts in the community.
+     *                    Only valid together with [community].
      * @return [BanSummary] of the created ban.
      */
     public suspend fun create(
         username: String,
         reason: String,
         expiresAt: String? = null,
+        community: String? = null,
+        deletePosts: Boolean = false,
     ): BanSummary {
         val request =
             CreateBanRequest(
                 username = username,
                 reason = reason,
+                community = community,
+                deletePosts = deletePosts,
                 expiresAt = expiresAt,
             )
         val response =
@@ -166,34 +174,71 @@ public class AdminBansResource internal constructor(
      * Idempotent: succeeds even if no ban exists.
      *
      * @param username The username of the actor to unban.
+     * @param community Optional community name of a community-scoped ban. Omitted removes
+     *                  the platform-wide ban.
      */
-    public suspend fun remove(username: String) {
-        transport.delete("/admin/bans/$username")
+    public suspend fun remove(
+        username: String,
+        community: String? = null,
+    ) {
+        val queryParams = mapOf("community" to community)
+        transport.delete("/admin/bans/$username", queryParams = queryParams)
     }
 }
 
-public class AdminRolesResource internal constructor(
+public class AdminPermissionsResource internal constructor(
     internal val transport: Transport,
 ) {
     /**
-     * Assigns or clears a role on an actor.
+     * Grants a scoped permission to an actor.
      *
-     * Requires admin role (`[X]`). Moderators cannot assign roles.
+     * Requires admin permissions (`[X]`).
      *
      * @param username The username of the actor.
-     * @param role Role string (`"admin"`, `"moderator"`, or `null` to revoke all roles).
+     * @param permission Dotted permission name, e.g. `"content.delete"`.
+     * @param community Optional community name for a community-scoped grant. Omitted means
+     *                  a global grant.
      */
-    public suspend fun set(
+    public suspend fun grant(
         username: String,
-        role: String?,
+        permission: String,
+        community: String? = null,
     ) {
         val request =
-            SetRoleRequest(
+            SetPermissionRequest(
                 username = username,
-                role = role,
+                permission = permission,
+                community = community,
             )
-        transport.post(
-            path = "/admin/roles",
+        transport.put(
+            path = "/admin/permissions",
+            body = request.toJsonRequestBody(),
+        )
+    }
+
+    /**
+     * Revokes a scoped permission from an actor.
+     *
+     * Requires admin permissions (`[X]`).
+     *
+     * @param username The username of the actor.
+     * @param permission Dotted permission name, e.g. `"content.delete"`.
+     * @param community Optional community name for a community-scoped grant. Omitted means
+     *                  a global grant.
+     */
+    public suspend fun revoke(
+        username: String,
+        permission: String,
+        community: String? = null,
+    ) {
+        val request =
+            SetPermissionRequest(
+                username = username,
+                permission = permission,
+                community = community,
+            )
+        transport.delete(
+            path = "/admin/permissions",
             body = request.toJsonRequestBody(),
         )
     }

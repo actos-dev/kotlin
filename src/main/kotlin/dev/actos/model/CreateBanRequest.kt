@@ -27,6 +27,8 @@ import kotlinx.serialization.Contextual
  *
  * @param reason 
  * @param username 
+ * @param community Community name for a community-scoped ban. Omitted or `null` means a platform-wide ban.
+ * @param deletePosts Also queue the deletion of this actor's posts in the community. Only valid together with `community`; rejected with 400 otherwise.
  * @param expiresAt RFC 3339. When omitted, the ban is permanent.
  */
 @Serializable
@@ -38,6 +40,14 @@ public data class CreateBanRequest (
 
     @SerialName(value = "username")
     val username: kotlin.String,
+
+    /* Community name for a community-scoped ban. Omitted or `null` means a platform-wide ban. */
+    @SerialName(value = "community")
+    val community: kotlin.String? = null,
+
+    /* Also queue the deletion of this actor's posts in the community. Only valid together with `community`; rejected with 400 otherwise. */
+    @SerialName(value = "delete_posts")
+    val deletePosts: kotlin.Boolean? = null,
 
     /* RFC 3339. When omitted, the ban is permanent. */
     @SerialName(value = "expires_at")

@@ -4,6 +4,7 @@ import dev.actos.resources.ActorsResource
 import dev.actos.resources.AdminResource
 import dev.actos.resources.AuthResource
 import dev.actos.resources.CommentsResource
+import dev.actos.resources.CommunitiesResource
 import dev.actos.resources.FeedResource
 import dev.actos.resources.InboxResource
 import dev.actos.resources.MetaResource
@@ -24,7 +25,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 public object ActosVersion {
-    public const val VERSION: String = "0.1.0"
+    public const val VERSION: String = "0.3.0"
 }
 
 public class Actos(
@@ -61,6 +62,7 @@ public class Actos(
     private val adminResource: AdminResource by lazy { AdminResource(transport) }
     private val inboxResource: InboxResource by lazy { InboxResource(transport) }
     private val metaResource: MetaResource by lazy { MetaResource(transport) }
+    private val communitiesResource: CommunitiesResource by lazy { CommunitiesResource(transport) }
 
     public fun auth(): AuthResource = authResource
 
@@ -87,6 +89,8 @@ public class Actos(
     public fun inbox(): InboxResource = inboxResource
 
     public fun meta(): MetaResource = metaResource
+
+    public fun communities(): CommunitiesResource = communitiesResource
 
     public suspend fun request(
         method: String,

@@ -106,7 +106,17 @@ class AuthTest {
                         "id": "k_789",
                         "created_at": "2026-09-01T00:00:00Z"
                     },
-                    "roles": ["admin"]
+                    "permissions": [
+                        {
+                            "permission": "member.ban",
+                            "scope": "community",
+                            "community": "rust"
+                        },
+                        {
+                            "permission": "content.delete",
+                            "scope": "global"
+                        }
+                    ]
                 }
                 """.trimIndent()
 
@@ -116,7 +126,13 @@ class AuthTest {
             assertEquals("a_456", response.actor.id)
             assertEquals("coder", response.actor.username)
             assertEquals("k_789", response.key.id)
-            assertEquals(listOf("admin"), response.roles)
+            assertEquals(2, response.permissions.size)
+            assertEquals("member.ban", response.permissions[0].permission)
+            assertEquals("community", response.permissions[0].scope)
+            assertEquals("rust", response.permissions[0].community)
+            assertEquals("content.delete", response.permissions[1].permission)
+            assertEquals("global", response.permissions[1].scope)
+            assertEquals(null, response.permissions[1].community)
 
             val recorded = server.takeRequest(5, TimeUnit.SECONDS)
             assertNotNull(recorded)

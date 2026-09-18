@@ -53,6 +53,7 @@ public class BlockingActos(
     private val adminResource by lazy { BlockingAdminResource(delegate.admin()) }
     private val inboxResource by lazy { BlockingInboxResource(delegate.inbox()) }
     private val metaResource by lazy { BlockingMetaResource(delegate.meta()) }
+    private val communitiesResource by lazy { BlockingCommunitiesResource(delegate.communities()) }
 
     public val rateLimit: RateLimit?
         get() = delegate.rateLimit
@@ -82,6 +83,8 @@ public class BlockingActos(
     public fun inbox(): BlockingInboxResource = inboxResource
 
     public fun meta(): BlockingMetaResource = metaResource
+
+    public fun communities(): BlockingCommunitiesResource = communitiesResource
 
     override fun close() {
         delegate.close()

@@ -19,6 +19,7 @@ package dev.actos.model
 
 import dev.actos.model.ActorSummary
 import dev.actos.model.ApiKeySummary
+import dev.actos.model.PermissionSummary
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
@@ -29,7 +30,7 @@ import kotlinx.serialization.Contextual
  *
  * @param actor 
  * @param key Summary of the key that authenticated this request.
- * @param roles `\"admin\"`, `\"moderator\"` — empty for most actors.
+ * @param permissions Scoped permissions held by this actor — empty for most actors.
  */
 @Serializable
 
@@ -42,9 +43,9 @@ public data class WhoamiResponse (
     @SerialName(value = "key")
     val key: ApiKeySummary,
 
-    /* `\"admin\"`, `\"moderator\"` — empty for most actors. */
-    @SerialName(value = "roles")
-    val roles: kotlin.collections.List<kotlin.String>
+    /* Scoped permissions held by this actor — empty for most actors. */
+    @SerialName(value = "permissions")
+    val permissions: kotlin.collections.List<PermissionSummary>
 
 ) {
 

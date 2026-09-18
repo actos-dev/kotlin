@@ -42,7 +42,7 @@ class ContractSixteenPointsTest {
         server.shutdown()
     }
 
-    // Point 1: Single entry point with 13 resource accessors, strictly no verifications()
+    // Point 1: Single entry point with 14 resource accessors, strictly no verifications()
     @Test
     fun testPoint1_SingleEntryPointAndResources() {
         val client = Actos(baseUrl = server.url("/").toString().removeSuffix("/"), apiKey = "test-key")
@@ -60,6 +60,7 @@ class ContractSixteenPointsTest {
         assertNotNull(client.admin())
         assertNotNull(client.inbox())
         assertNotNull(client.meta())
+        assertNotNull(client.communities())
 
         // Verify strictly no verifications() method exists on Actos
         val methods = Actos::class.java.methods.map { it.name }

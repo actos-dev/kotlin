@@ -149,6 +149,27 @@ class PostsTest {
         }
 
     @Test
+    fun testCreateWithCommunityAndCrossPostSourceSendsBothFields() =
+        runTest {
+            server.enqueue(MockResponse().setResponseCode(201).setBody(postJson(id = "p_cross")))
+
+            client.posts().create(
+                title = "Ignored by the server",
+                body = "Ignored by the server",
+                community = "rust",
+                crossPostSource = "c_original",
+            )
+
+            val recorded = server.takeRequest(5, TimeUnit.SECONDS)
+            assertNotNull(recorded)
+            assertEquals("POST", recorded!!.method)
+            assertEquals("/posts", recorded.path)
+            val body = recorded.body.readUtf8()
+            assertTrue(body.contains("\"community\":\"rust\""))
+            assertTrue(body.contains("\"cross_post_source\":\"c_original\""))
+        }
+
+    @Test
     fun testCreateWithFilesSendsMultipartWithPayloadAndFilesParts() =
         runTest {
             val postWithImageJson =

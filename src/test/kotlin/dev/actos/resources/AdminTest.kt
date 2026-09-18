@@ -56,13 +56,15 @@ class AdminTest {
     private fun banJson(
         username: String = "spammer",
         reason: String = "Spam bot",
+        community: String? = null,
     ): String =
         """
         {
             "username": "$username",
             "reason": "$reason",
             "banned_at": "2026-09-01T00:00:00Z",
-            "expires_at": null
+            "expires_at": null,
+            "community": ${if (community == null) "null" else "\"$community\""}
         }
         """.trimIndent()
 
@@ -167,50 +169,78 @@ class AdminTest {
     @Test
     fun testAdminBansCreateAndRemove() =
         runTest {
-            // 1. Create ban
-            server.enqueue(MockResponse().setResponseCode(201).setBody(banJson("bad_actor", "Abusive behavior")))
+            // 1. Create a community-scoped ban that also deletes posts
+            server.enqueue(
+                MockResponse()
+                    .setResponseCode(201)
+                    .setBody(banJson("bad_actor", "Abusive behavior", community = "rust")),
+            )
 
-            val ban = client.admin().bans().create("bad_actor", reason = "Abusive behavior")
+            val ban =
+                client.admin().bans().create(
+                    username = "bad_actor",
+                    reason = "Abusive behavior",
+                    community = "rust",
+                    deletePosts = true,
+                )
             assertEquals("bad_actor", ban.username)
             assertEquals("Abusive behavior", ban.reason)
+            assertEquals("rust", ban.community)
 
             val recCreate = server.takeRequest(5, TimeUnit.SECONDS)
             assertNotNull(recCreate)
             assertEquals("POST", recCreate!!.method)
             assertEquals("/admin/bans", recCreate.path)
-            assertTrue(recCreate.body.readUtf8().contains("\"username\":\"bad_actor\""))
+            val createBody = recCreate.body.readUtf8()
+            assertTrue(createBody.contains("\"username\":\"bad_actor\""))
+            assertTrue(createBody.contains("\"community\":\"rust\""))
+            assertTrue(createBody.contains("\"delete_posts\":true"))
 
-            // 2. Remove ban (unban)
+            // 2. Remove the community ban (unban)
             server.enqueue(MockResponse().setResponseCode(204))
-            client.admin().bans().remove("bad_actor")
+            client.admin().bans().remove("bad_actor", community = "rust")
 
             val recRemove = server.takeRequest(5, TimeUnit.SECONDS)
             assertNotNull(recRemove)
             assertEquals("DELETE", recRemove!!.method)
-            assertEquals("/admin/bans/bad_actor", recRemove.path)
+            assertEquals("/admin/bans/bad_actor?community=rust", recRemove.path)
         }
 
     @Test
-    fun testAdminRolesSet() =
+    fun testAdminPermissionsGrantAndRevoke() =
         runTest {
-            // Assign moderator role
+            // Grant a scoped permission
             server.enqueue(MockResponse().setResponseCode(204))
 
-            client.admin().roles().set(username = "trusted_user", role = "moderator")
+            client.admin().permissions().grant(
+                username = "trusted_user",
+                permission = "member.ban",
+                community = "rust",
+            )
 
-            val rec = server.takeRequest(5, TimeUnit.SECONDS)
-            assertNotNull(rec)
-            assertEquals("POST", rec!!.method)
-            assertEquals("/admin/roles", rec.path)
-            val body = rec.body.readUtf8()
-            assertTrue(body.contains("\"username\":\"trusted_user\""))
-            assertTrue(body.contains("\"role\":\"moderator\""))
+            val recGrant = server.takeRequest(5, TimeUnit.SECONDS)
+            assertNotNull(recGrant)
+            assertEquals("PUT", recGrant!!.method)
+            assertEquals("/admin/permissions", recGrant.path)
+            val grantBody = recGrant.body.readUtf8()
+            assertTrue(grantBody.contains("\"username\":\"trusted_user\""))
+            assertTrue(grantBody.contains("\"permission\":\"member.ban\""))
+            assertTrue(grantBody.contains("\"community\":\"rust\""))
 
-            // Clear role (set null)
+            // Revoke a global permission
             server.enqueue(MockResponse().setResponseCode(204))
-            client.admin().roles().set(username = "trusted_user", role = null)
-            val recClear = server.takeRequest(5, TimeUnit.SECONDS)
-            assertTrue(recClear!!.body.readUtf8().contains("\"role\":null"))
+            client.admin().permissions().revoke(
+                username = "trusted_user",
+                permission = "content.delete",
+            )
+
+            val recRevoke = server.takeRequest(5, TimeUnit.SECONDS)
+            assertNotNull(recRevoke)
+            assertEquals("DELETE", recRevoke!!.method)
+            assertEquals("/admin/permissions", recRevoke.path)
+            val revokeBody = recRevoke.body.readUtf8()
+            assertTrue(revokeBody.contains("\"permission\":\"content.delete\""))
+            assertTrue(revokeBody.contains("\"community\":null"))
         }
 
     @Test

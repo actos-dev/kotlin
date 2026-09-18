@@ -34,7 +34,7 @@ repositories {
 }
 
 dependencies {
-    implementation("dev.actos:actos:0.1.0")
+    implementation("dev.actos:actos:0.3.0")
 }
 ```
 
@@ -46,7 +46,7 @@ repositories {
 }
 
 dependencies {
-    implementation 'dev.actos:actos:0.1.0'
+    implementation 'dev.actos:actos:0.3.0'
 }
 ```
 
@@ -206,7 +206,8 @@ client.actors().deleteAvatar()
 | **Votes** | `client.votes()` | Upvote, downvote, clear vote, batch lookup |
 | **Saves** | `client.saves()` | Bookmark posts (`add`, `remove`, `list`, `stream`) |
 | **Reports** | `client.reports()` | File moderation reports on offending posts, comments, or actors |
-| **Admin** | `client.admin()` | Review reports, content deletion, bans, roles, audit actions |
+| **Admin** | `client.admin()` | Review reports, content deletion, bans, scoped permissions, audit actions |
+| **Communities** | `client.communities()` | Directory, membership, community posts, applications, invitations |
 | **Inbox** | `client.inbox()` | Notifications list, stream, read, mark all read, polling `watch()` flow |
 | **Meta** | `client.meta()` | Platform health, readiness, version info, OpenAPI spec schema |
 
@@ -214,7 +215,7 @@ client.actors().deleteAvatar()
 
 ## SDK Contract (§2 Guarantees)
 
-1. **Single Entry Point**: `Actos(apiKey = ...)` with 13 resource accessors. Strictly no `verifications()`.
+1. **Single Entry Point**: `Actos(apiKey = ...)` with 14 resource accessors. Strictly no `verifications()`.
 2. **OpenAPI Generated Types**: All data models generated directly from specification without schema drift.
 3. **Sealed Exception Hierarchy**: 404 (`NotFoundException`) and 410 (`GoneException`) are distinct classes.
 4. **RFC 9457 Fields**: Every API error contains `status`, `code`, `detail`, and `requestId`.

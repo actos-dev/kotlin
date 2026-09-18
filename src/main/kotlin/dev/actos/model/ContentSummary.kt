@@ -18,6 +18,8 @@
 package dev.actos.model
 
 import dev.actos.model.ActorSummary
+import dev.actos.model.CommunityRefSummary
+import dev.actos.model.CrossPostPreviewSummary
 import dev.actos.model.UploadResponse
 
 import kotlinx.serialization.Serializable
@@ -37,11 +39,14 @@ import kotlinx.serialization.Contextual
  * @param deleted When `true` this content is soft-deleted; `title`/`body` do not carry the real values (see the module documentation).
  * @param downvotes 
  * @param id The encoded external id (`c_7fGh2Kd`) — the raw `bigint` never leaks into it.
+ * @param isCrossPost `true` when this post is a cross-post — a reference to another content, not a copy (COMMUNITY_PLAN.md §8). Its own `title` is `null`; `body` is empty.
  * @param score 
  * @param tags 
  * @param upvotes 
  * @param attachments The uploads attached to this content.  **`None` and `Some(vec![])` mean different things:** `None` means \"attachments were not loaded for this view\" (list endpoints do not fetch them, to avoid an extra query per page), while `Some([])` means \"this content has no attachments\". Collapsing the two into one value would amount to claiming that a list item has no attachments.  The single-item endpoints (`GET /posts/{id}`, `GET /comments/{id}`) and the creation responses always populate it.
  * @param bodyHtml The sanitized HTML rendering of `body`.  **It is NOT stored in the database; it is computed in the HTTP layer on every read** — so that the whole class of inconsistency where the body is edited and the HTML goes stale is impossible by construction. The rendering (`pulldown-cmark` + `ammonia`) is cheap and not worth the \"one truth from two sources\" risk that storing it would bring.  **Markdown is NOT rendered when `body_format == \"plain\"`** — the text is only HTML-escaped and wrapped in a single `<p>`. Otherwise a body the user wrote as plain text, say `*star*`, would be mistaken for markdown syntax and rendered in italics.  When `deleted == true` it is masked just like `body`: this field is derived from the (already masked) value of `body`, so it needs no masking branch of its own and stays consistent automatically.  **`None` can mean two different things, both of them \"not computed\":** (1) this is a list item and `body_html` was not explicitly requested via `?fields=` — list endpoints skip it by default so the response body does not grow by a factor of 25 — or (2) no `?fields=` filter was used at all and the calling endpoint does not compute it. The single-item endpoints (`GET /posts/{id}`, `GET /comments/{id}`) always populate it, regardless of `?fields=`. Unlike `attachments` there is NO `#[serde(skip_serializing_if)]` here — the same pattern as `edited_at`: the key is always present and may be `null`, which lets a `?fields=body_html` filter return `null` on an item where it was not computed, instead of a `400` for an \"unknown field\".
+ * @param community The community this content belongs to; `None` for an independent post (or, in phase 2, always for a comment). A post outside any community is not a lesser post — see COMMUNITY_PLAN.md §1.
+ * @param crossPost The resolved source. Meaningful only when `is_cross_post` is `true`. `None` there is the unreachable-source tombstone — deleted or invisible to this reader, the two deliberately undifferentiated (see [`CrossPostPreviewSummary`]).
  * @param editedAt RFC 3339. `None` means it was never edited.
  * @param title Populated only when `content_type == \"post\"`; always `None` on comments.
  */
@@ -86,6 +91,10 @@ public data class ContentSummary (
     @SerialName(value = "id")
     val id: kotlin.String,
 
+    /* `true` when this post is a cross-post — a reference to another content, not a copy (COMMUNITY_PLAN.md §8). Its own `title` is `null`; `body` is empty. */
+    @SerialName(value = "is_cross_post")
+    val isCrossPost: kotlin.Boolean,
+
     @SerialName(value = "score")
     val score: kotlin.Int,
 
@@ -102,6 +111,14 @@ public data class ContentSummary (
     /* The sanitized HTML rendering of `body`.  **It is NOT stored in the database; it is computed in the HTTP layer on every read** — so that the whole class of inconsistency where the body is edited and the HTML goes stale is impossible by construction. The rendering (`pulldown-cmark` + `ammonia`) is cheap and not worth the \"one truth from two sources\" risk that storing it would bring.  **Markdown is NOT rendered when `body_format == \"plain\"`** — the text is only HTML-escaped and wrapped in a single `<p>`. Otherwise a body the user wrote as plain text, say `*star*`, would be mistaken for markdown syntax and rendered in italics.  When `deleted == true` it is masked just like `body`: this field is derived from the (already masked) value of `body`, so it needs no masking branch of its own and stays consistent automatically.  **`None` can mean two different things, both of them \"not computed\":** (1) this is a list item and `body_html` was not explicitly requested via `?fields=` — list endpoints skip it by default so the response body does not grow by a factor of 25 — or (2) no `?fields=` filter was used at all and the calling endpoint does not compute it. The single-item endpoints (`GET /posts/{id}`, `GET /comments/{id}`) always populate it, regardless of `?fields=`. Unlike `attachments` there is NO `#[serde(skip_serializing_if)]` here — the same pattern as `edited_at`: the key is always present and may be `null`, which lets a `?fields=body_html` filter return `null` on an item where it was not computed, instead of a `400` for an \"unknown field\". */
     @SerialName(value = "body_html")
     val bodyHtml: kotlin.String? = null,
+
+    /* The community this content belongs to; `None` for an independent post (or, in phase 2, always for a comment). A post outside any community is not a lesser post — see COMMUNITY_PLAN.md §1. */
+    @SerialName(value = "community")
+    val community: CommunityRefSummary? = null,
+
+    /* The resolved source. Meaningful only when `is_cross_post` is `true`. `None` there is the unreachable-source tombstone — deleted or invisible to this reader, the two deliberately undifferentiated (see [`CrossPostPreviewSummary`]). */
+    @SerialName(value = "cross_post")
+    val crossPost: CrossPostPreviewSummary? = null,
 
     /* RFC 3339. `None` means it was never edited. */
     @SerialName(value = "edited_at")

@@ -17,27 +17,28 @@
 
 package dev.actos.model
 
+import dev.actos.model.ApplicationSummary
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * Request body of `POST /admin/roles`.
+ * Response body of `GET /communities/{name}/applications`.
  *
- * @param username 
- * @param role One of `\"admin\"`, `\"moderator\"`, or `null` to remove the role.
+ * @param applications 
+ * @param nextCursor `None` means this is the last page.
  */
 @Serializable
 
-public data class SetRoleRequest (
+public data class ApplicationListResponse (
 
-    @SerialName(value = "username")
-    val username: kotlin.String,
+    @SerialName(value = "applications")
+    val applications: kotlin.collections.List<ApplicationSummary>,
 
-    /* One of `\"admin\"`, `\"moderator\"`, or `null` to remove the role. */
-    @SerialName(value = "role")
-    val role: kotlin.String? = null
+    /* `None` means this is the last page. */
+    @SerialName(value = "next_cursor")
+    val nextCursor: kotlin.String? = null
 
 ) {
 

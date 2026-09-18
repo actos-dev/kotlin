@@ -93,6 +93,7 @@ class ModelSerializationTest {
                 commentCount = 3,
                 tags = listOf("welcome", "actos"),
                 deleted = false,
+                isCrossPost = false,
             )
 
         val json = ActosJson.encodeToString(ContentSummary.serializer(), content)

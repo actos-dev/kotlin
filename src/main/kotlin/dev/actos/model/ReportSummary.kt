@@ -31,6 +31,7 @@ import kotlinx.serialization.Contextual
  * @param status One of `\"pending\"`, `\"resolved\"` or `\"dismissed\"`.
  * @param targetId 
  * @param targetType 
+ * @param community Name of the community the reported content belongs to; `None` for an independent post.
  * @param notes 
  * @param resolvedAt RFC 3339. `None` means it has not been resolved yet.
  */
@@ -57,6 +58,10 @@ public data class ReportSummary (
 
     @SerialName(value = "target_type")
     val targetType: kotlin.String,
+
+    /* Name of the community the reported content belongs to; `None` for an independent post. */
+    @SerialName(value = "community")
+    val community: kotlin.String? = null,
 
     @SerialName(value = "notes")
     val notes: kotlin.String? = null,

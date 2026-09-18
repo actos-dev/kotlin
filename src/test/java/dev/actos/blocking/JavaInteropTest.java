@@ -49,7 +49,7 @@ public class JavaInteropTest {
                 "    \"id\": \"k_123\",\n" +
                 "    \"created_at\": \"2026-09-01T00:00:00Z\"\n" +
                 "  },\n" +
-                "  \"roles\": []\n" +
+                "  \"permissions\": []\n" +
                 "}";
 
         server.enqueue(new MockResponse().setResponseCode(200).setBody(json));

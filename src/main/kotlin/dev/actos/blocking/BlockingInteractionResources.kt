@@ -11,9 +11,9 @@ import dev.actos.model.VoteResponse
 import dev.actos.resources.AdminActionsResource
 import dev.actos.resources.AdminBansResource
 import dev.actos.resources.AdminContentsResource
+import dev.actos.resources.AdminPermissionsResource
 import dev.actos.resources.AdminReportsResource
 import dev.actos.resources.AdminResource
-import dev.actos.resources.AdminRolesResource
 import dev.actos.resources.InboxPage
 import dev.actos.resources.InboxResource
 import dev.actos.resources.MetaResource
@@ -88,7 +88,7 @@ public class BlockingAdminResource internal constructor(
     private val reportsResource by lazy { BlockingAdminReportsResource(delegate.reports()) }
     private val contentsResource by lazy { BlockingAdminContentsResource(delegate.contents()) }
     private val bansResource by lazy { BlockingAdminBansResource(delegate.bans()) }
-    private val rolesResource by lazy { BlockingAdminRolesResource(delegate.roles()) }
+    private val permissionsResource by lazy { BlockingAdminPermissionsResource(delegate.permissions()) }
     private val actionsResource by lazy { BlockingAdminActionsResource(delegate.actions()) }
 
     public fun reports(): BlockingAdminReportsResource = reportsResource
@@ -97,7 +97,7 @@ public class BlockingAdminResource internal constructor(
 
     public fun bans(): BlockingAdminBansResource = bansResource
 
-    public fun roles(): BlockingAdminRolesResource = rolesResource
+    public fun permissions(): BlockingAdminPermissionsResource = permissionsResource
 
     public fun actions(): BlockingAdminActionsResource = actionsResource
 }
@@ -152,23 +152,44 @@ public class BlockingAdminBansResource internal constructor(
         username: String,
         reason: String,
         expiresAt: String? = null,
+        community: String? = null,
+        deletePosts: Boolean = false,
     ): BanSummary =
         runBlocking {
-            delegate.create(username, reason, expiresAt)
+            delegate.create(username, reason, expiresAt, community, deletePosts)
         }
 
-    public fun remove(username: String): Unit = runBlocking { delegate.remove(username) }
-}
-
-public class BlockingAdminRolesResource internal constructor(
-    private val delegate: AdminRolesResource,
-) {
-    public fun set(
+    @JvmOverloads
+    public fun remove(
         username: String,
-        role: String?,
+        community: String? = null,
     ): Unit =
         runBlocking {
-            delegate.set(username, role)
+            delegate.remove(username, community)
+        }
+}
+
+public class BlockingAdminPermissionsResource internal constructor(
+    private val delegate: AdminPermissionsResource,
+) {
+    @JvmOverloads
+    public fun grant(
+        username: String,
+        permission: String,
+        community: String? = null,
+    ): Unit =
+        runBlocking {
+            delegate.grant(username, permission, community)
+        }
+
+    @JvmOverloads
+    public fun revoke(
+        username: String,
+        permission: String,
+        community: String? = null,
+    ): Unit =
+        runBlocking {
+            delegate.revoke(username, permission, community)
         }
 }
 

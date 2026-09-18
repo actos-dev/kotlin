@@ -52,7 +52,7 @@ public class AuthResource internal constructor(
      *
      * Requires authentication (`[A]`).
      *
-     * @return [WhoamiResponse] containing actor profile and role.
+     * @return [WhoamiResponse] containing the actor profile and its scoped permissions.
      */
     public suspend fun whoami(): WhoamiResponse {
         val response = transport.get("/auth/whoami")

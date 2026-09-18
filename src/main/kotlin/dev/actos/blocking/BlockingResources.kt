@@ -221,11 +221,13 @@ public class BlockingPostsResource internal constructor(
         title: String,
         body: String,
         tags: List<String> = emptyList(),
+        community: String? = null,
+        crossPostSource: String? = null,
         files: List<UploadSource> = emptyList(),
         idempotencyKey: String? = UUID.randomUUID().toString(),
     ): ContentSummary =
         runBlocking {
-            delegate.create(title, body, tags, files, idempotencyKey)
+            delegate.create(title, body, tags, community, crossPostSource, files, idempotencyKey)
         }
 
     @JvmOverloads
