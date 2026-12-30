@@ -208,6 +208,28 @@ class InteractionsTest {
         }
 
     @Test
+    fun testSavesStatusMixedAndEmpty() =
+        runTest {
+            assertEquals(emptyList<String>(), client.saves().status(emptyList()))
+            assertEquals(0, server.requestCount)
+
+            server.enqueue(
+                MockResponse()
+                    .setResponseCode(200)
+                    .setBody("""{"saved":["c_1","c_3"]}"""),
+            )
+            val saved = client.saves().status(listOf("c_1", "c_2", "c_3"))
+            assertEquals(listOf("c_1", "c_3"), saved)
+
+            val rec = server.takeRequest(5, TimeUnit.SECONDS)
+            assertNotNull(rec)
+            assertEquals("GET", rec!!.method)
+            val path = rec.path.orEmpty()
+            assertTrue(path.startsWith("/me/saves/status?"))
+            assertTrue(path.contains("content_ids=c_1%2Cc_2%2Cc_3") || path.contains("content_ids=c_1,c_2,c_3"))
+        }
+
+    @Test
     fun testIdempotentRepeatedInteractions() =
         runTest {
             // 1. Voting twice with same value

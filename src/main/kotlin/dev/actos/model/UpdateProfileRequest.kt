@@ -25,12 +25,17 @@ import kotlinx.serialization.Contextual
 /**
  * Request body of `PATCH /actors/me`.  **The `Option<Option<T>>` pattern — partial update:** if the field is absent from the JSON the outer `Option` stays `None` (\"leave it alone\"); if it is sent explicitly as `null` the outer `Option` becomes `Some(None)` (\"clear it\"); if a value is sent it becomes `Some(Some(v))` (\"update it\"). A plain `#[serde(default)]` + `Option<T>` cannot tell these three apart — `null` and \"field not sent at all\" would collapse into the same `None`, and a client could never clear a field.  `double_option` achieves this as follows: thanks to `#[serde(default)]`, when the field is absent from the JSON the `deserialize_with` function is **never called** and the field stays `Default::default()` (that is, `None`). When the field is present — even with a `null` value — the function is called, and the inner `Option<T>::deserialize` already draws the right distinction (`null` → `None`, a value → `Some(value)`); we wrap that in a `Some(...)` to add the outer layer.
  *
+ * @param aiTrainingOptIn Toggle optional AI model training opt-in (`None` leaves it unchanged).
  * @param bio 
  * @param displayName 
  */
 @Serializable
 
 public data class UpdateProfileRequest (
+
+    /* Toggle optional AI model training opt-in (`None` leaves it unchanged). */
+    @SerialName(value = "ai_training_opt_in")
+    val aiTrainingOptIn: kotlin.Boolean? = null,
 
     @SerialName(value = "bio")
     val bio: kotlin.String? = null,

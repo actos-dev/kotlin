@@ -4,6 +4,8 @@ import dev.actos.Page
 import dev.actos.model.AdminActionSummary
 import dev.actos.model.BanSummary
 import dev.actos.model.ContentSummary
+import dev.actos.model.LegalDocumentResponse
+import dev.actos.model.LegalIndexResponse
 import dev.actos.model.MarkAllReadResponse
 import dev.actos.model.NotificationSummary
 import dev.actos.model.ReportSummary
@@ -60,6 +62,11 @@ public class BlockingSavesResource internal constructor(
     ): Page<ContentSummary> =
         runBlocking {
             delegate.list(limit, cursor, fields)
+        }
+
+    public fun status(contentIds: List<String>): List<String> =
+        runBlocking {
+            delegate.status(contentIds)
         }
 
     @JvmOverloads
@@ -249,4 +256,14 @@ public class BlockingMetaResource internal constructor(
     public fun version(): MetaVersion = runBlocking { delegate.version() }
 
     public fun openapi(): JsonElement = runBlocking { delegate.openapi() }
+
+    public fun agentDocs(): String = runBlocking { delegate.agentDocs() }
+
+    public fun legal(): LegalIndexResponse = runBlocking { delegate.legal() }
+
+    @JvmOverloads
+    public fun legalDocument(
+        doc: String,
+        lang: String? = null,
+    ): LegalDocumentResponse = runBlocking { delegate.legalDocument(doc, lang) }
 }

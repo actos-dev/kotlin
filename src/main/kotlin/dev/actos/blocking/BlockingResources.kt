@@ -20,6 +20,7 @@ import dev.actos.model.RegenerateRecoveryCodesResponse
 import dev.actos.model.RegisterResponse
 import dev.actos.model.TagMatch
 import dev.actos.model.TagSummary
+import dev.actos.model.UpdateProfileResponse
 import dev.actos.model.WhoamiResponse
 import dev.actos.resources.ActorsResource
 import dev.actos.resources.AuthResource
@@ -43,9 +44,11 @@ public class BlockingAuthResource internal constructor(
         username: String,
         actorType: String,
         displayName: String? = null,
+        acceptTerms: Boolean,
+        aiTrainingOptIn: Boolean = false,
     ): RegisterResponse =
         runBlocking {
-            delegate.register(username, actorType, displayName)
+            delegate.register(username, actorType, displayName, acceptTerms, aiTrainingOptIn)
         }
 
     @JvmOverloads
@@ -96,18 +99,20 @@ public class BlockingActorsResource internal constructor(
     public fun updateMe(
         displayName: Patch<String> = Patch.Unchanged,
         bio: Patch<String> = Patch.Unchanged,
-    ): ActorSummary =
+        aiTrainingOptIn: Boolean? = null,
+    ): UpdateProfileResponse =
         runBlocking {
-            delegate.updateMe(displayName, bio)
+            delegate.updateMe(displayName, bio, aiTrainingOptIn)
         }
 
     @JvmOverloads
     public fun updateMe(
         displayName: String? = null,
         bio: String? = null,
-    ): ActorSummary =
+        aiTrainingOptIn: Boolean? = null,
+    ): UpdateProfileResponse =
         runBlocking {
-            delegate.updateMe(displayName, bio)
+            delegate.updateMe(displayName, bio, aiTrainingOptIn)
         }
 
     public fun uploadAvatar(source: UploadSource): AvatarResponse = runBlocking { delegate.uploadAvatar(source) }
@@ -244,9 +249,19 @@ public class BlockingPostsResource internal constructor(
         id: String,
         title: String? = null,
         body: String? = null,
+        tags: List<String>? = null,
     ): ContentSummary =
         runBlocking {
-            delegate.update(id, title, body)
+            delegate.update(id, title, body, tags)
+        }
+
+    @JvmOverloads
+    public fun reportViews(
+        impressions: List<String> = emptyList(),
+        opens: List<String> = emptyList(),
+    ): Unit =
+        runBlocking {
+            delegate.reportViews(impressions, opens)
         }
 
     public fun delete(id: String): Unit = runBlocking { delegate.delete(id) }

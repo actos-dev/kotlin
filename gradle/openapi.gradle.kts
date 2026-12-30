@@ -7,16 +7,97 @@ buildscript {
     }
 }
 
+import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.databind.node.ArrayNode
+import com.fasterxml.jackson.databind.node.ObjectNode
 import org.openapitools.generator.gradle.plugin.tasks.GenerateTask
 
 
 val specFile =
     providers.provider {
-        val backendSpec = rootProject.file("../actos-backend/docs/openapi.json")
-        if (backendSpec.exists()) {
-            backendSpec
+        val overridePath = providers.gradleProperty("openapiSpec").orNull
+        if (!overridePath.isNullOrBlank()) {
+            rootProject.file(overridePath)
         } else {
             rootProject.file("gradle/openapi.json")
+        }
+    }
+
+val normalizedSpecFile = layout.buildDirectory.file("generated/openapi-spec/normalized-openapi.json")
+
+/**
+ * OpenAPI Generator 7.12.0 drops nullability (`type: ["string", "null"]`) on properties
+ * inherited through OpenAPI 3.1 `allOf` composition (e.g. `CommunityDetail`). Flattening
+ * single-level `allOf` objects into plain schemas preserves the exact nullability declared
+ * in `gradle/openapi.json` without editing the committed spec copy.
+ */
+val prepareOpenApiSpec =
+    tasks.register("prepareOpenApiSpec") {
+        group = "openapi"
+        description = "Flattens OpenAPI 3.1 allOf schemas so generated Kotlin models preserve nullability"
+        inputs.file(specFile)
+        outputs.file(normalizedSpecFile)
+
+        doLast {
+            val mapper = ObjectMapper()
+            val root = mapper.readTree(specFile.get()) as ObjectNode
+            val schemas = root.path("components").path("schemas") as? ObjectNode
+            if (schemas != null) {
+                for (name in schemas.fieldNames().asSequence().toList()) {
+                    val schema = schemas.get(name) as? ObjectNode ?: continue
+                    val allOf = schema.get("allOf") as? ArrayNode ?: continue
+                    val mergedProps = mapper.createObjectNode()
+                    val mergedRequired = linkedSetOf<String>()
+                    var canFlatten = true
+
+                    for (part in allOf) {
+                        val partObj =
+                            when {
+                                part.has("\$ref") -> {
+                                    val ref = part.get("\$ref").asText()
+                                    val prefix = "#/components/schemas/"
+                                    if (!ref.startsWith(prefix)) {
+                                        canFlatten = false
+                                        break
+                                    }
+                                    schemas.get(ref.removePrefix(prefix)) as? ObjectNode
+                                }
+                                part is ObjectNode -> part
+                                else -> null
+                            }
+                        if (partObj == null || partObj.has("allOf")) {
+                            canFlatten = false
+                            break
+                        }
+                        val props = partObj.get("properties") as? ObjectNode
+                        if (props != null) {
+                            props.fields().forEachRemaining { (k, v) -> mergedProps.set<JsonNode>(k, v) }
+                        }
+                        val req = partObj.get("required") as? ArrayNode
+                        req?.forEach { mergedRequired.add(it.asText()) }
+                    }
+
+                    if (canFlatten && mergedProps.size() > 0) {
+                        val flattened = mapper.createObjectNode()
+                        schema.fields().forEachRemaining { (k, v) ->
+                            if (k != "allOf") flattened.set<JsonNode>(k, v)
+                        }
+                        flattened.put("type", "object")
+                        flattened.set<JsonNode>("properties", mergedProps)
+                        if (mergedRequired.isNotEmpty()) {
+                            val reqArray = mapper.createArrayNode()
+                            mergedRequired.forEach { reqArray.add(it) }
+                            flattened.set<JsonNode>("required", reqArray)
+                        }
+                        schemas.set<JsonNode>(name, flattened)
+                    }
+                }
+            }
+
+            val outFile = normalizedSpecFile.get().asFile
+            outFile.parentFile.mkdirs()
+            mapper.writerWithDefaultPrettyPrinter().writeValue(outFile, root)
         }
     }
 
@@ -33,9 +114,10 @@ val openApiGenerateModels =
     tasks.register<GenerateTask>("openApiGenerateModels") {
         group = "openapi"
         description = "Generates Kotlin models from the OpenAPI specification"
+        dependsOn(prepareOpenApiSpec)
 
         generatorName.set("kotlin")
-        inputSpec.set(specFile.map { it.absolutePath })
+        inputSpec.set(normalizedSpecFile.map { it.asFile.absolutePath })
         outputDir.set(layout.buildDirectory.dir("generated/openapi").map { it.asFile.absolutePath })
         packageName.set("dev.actos")
         modelPackage.set("dev.actos.model")
@@ -92,9 +174,10 @@ val openApiGenerateCheck =
     tasks.register<GenerateTask>("openApiGenerateCheck") {
         group = "verification"
         description = "Generates Kotlin models into a check directory for drift verification"
+        dependsOn(prepareOpenApiSpec)
 
         generatorName.set("kotlin")
-        inputSpec.set(specFile.map { it.absolutePath })
+        inputSpec.set(normalizedSpecFile.map { it.asFile.absolutePath })
         outputDir.set(layout.buildDirectory.dir("generated/openapi-check").map { it.asFile.absolutePath })
         packageName.set("dev.actos")
         modelPackage.set("dev.actos.model")

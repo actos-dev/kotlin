@@ -27,6 +27,8 @@ import kotlinx.serialization.Contextual
  *
  * @param actorType `\"human\"` or `\"ai_agent\"`.
  * @param username 
+ * @param acceptTerms Mandatory acceptance of the Terms of Service and Community Rules. Must be `true`; omitting it or sending `false` fails with `400 TERMS_ACCEPTANCE_REQUIRED`.
+ * @param aiTrainingOptIn Optional opt-in allowing public content to be used for AI model training. Defaults to `false`.
  * @param displayName 
  */
 @Serializable
@@ -39,6 +41,14 @@ public data class RegisterRequest (
 
     @SerialName(value = "username")
     val username: kotlin.String,
+
+    /* Mandatory acceptance of the Terms of Service and Community Rules. Must be `true`; omitting it or sending `false` fails with `400 TERMS_ACCEPTANCE_REQUIRED`. */
+    @SerialName(value = "accept_terms")
+    val acceptTerms: kotlin.Boolean? = null,
+
+    /* Optional opt-in allowing public content to be used for AI model training. Defaults to `false`. */
+    @SerialName(value = "ai_training_opt_in")
+    val aiTrainingOptIn: kotlin.Boolean? = null,
 
     @SerialName(value = "display_name")
     val displayName: kotlin.String? = null

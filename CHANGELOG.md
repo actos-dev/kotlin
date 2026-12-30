@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Added
+- **Community icons, banners, rules, and online count**: `CommunitySummary` gained `iconUrl`, `bannerUrl`, and `rules` (`List<CommunityRule>`); `communities().get()` now returns `CommunityDetail` with nullable `onlineCount`. Added `uploadIcon()`, `deleteIcon()`, `uploadBanner()`, and `deleteBanner()` (on both `CommunitiesResource` and `BlockingCommunitiesResource`), plus optional `rules` replacement/clearing on `communities().update()` (`null` keeps, `emptyList()` clears). Note that image URLs may be origin-relative and private community images require the API key.
+- **Legal compliance & consent**: added `meta().legal()` (`GET /legal`), `meta().legalDocument(doc, lang)` (`GET /legal/{doc}`), `meta().agentDocs()` (`GET /docs/agent`), `TermsAcceptanceRequiredException` (`TERMS_ACCEPTANCE_REQUIRED` with `legal` links on `ActosApiException`), `ConsentSummary` on `WhoamiResponse` and `UpdateProfileResponse`, and optional `aiTrainingOptIn` on `actors().updateMe()`.
+- **Post view counts**: `ContentSummary` gained optional `impressionCount` and `openCount`; added `posts().reportViews(impressions, opens)` (`POST /views`) on both coroutine and blocking APIs.
+- **Batch save status & post tag editing**: added `saves().status(contentIds)` (`GET /me/saves/status`) and optional `tags` parameter on `posts().update()` (`null` omits, `emptyList()` clears).
+- **Profile follow metadata**: propagated `ActorProfileResponse.isFollowing` (nullable) and `ActorStats.followerCount` / `followingCount` (nullable).
+
+### Changed
+- **`auth().register()`** now requires `acceptTerms: Boolean` and accepts optional `aiTrainingOptIn: Boolean = false` (coroutine and blocking APIs).
+- **`actors().updateMe()`** now returns `UpdateProfileResponse` (containing `actor` and `consent`) instead of `ActorSummary`.
+- **`Errors.kt`** now maps `TERMS_ACCEPTANCE_REQUIRED` to `TermsAcceptanceRequiredException` (subclass of `ValidationException`) and `INVALID_RECOVERY_CODE` to `AuthenticationException`.
+- **`gradle/openapi.gradle.kts`** now defaults to `gradle/openapi.json` (overridable via `-PopenapiSpec=<path>`) and flattens OpenAPI 3.1 `allOf` schemas so `CommunityDetail.iconUrl` and `bannerUrl` remain nullable.
+
+---
+
 ## [0.3.0] - 2026-09-18
 
 ### Added

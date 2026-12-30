@@ -398,6 +398,7 @@ class ContractSixteenPointsTest {
                 "created_at": "2026-09-01T00:00:00Z",
                 "deleted": false,
                 "downvotes": 0,
+                "is_cross_post": false,
                 "score": 0,
                 "tags": [],
                 "upvotes": 0,

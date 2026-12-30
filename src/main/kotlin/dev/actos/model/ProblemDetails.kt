@@ -18,6 +18,7 @@
 package dev.actos.model
 
 import dev.actos.model.ErrorCode
+import dev.actos.model.LegalProblemLinks
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
@@ -31,6 +32,7 @@ import kotlinx.serialization.Contextual
  * @param title A short, human-readable summary.
  * @param type URI identifying the error type (it points at the documentation).
  * @param detail An explanation of this specific occurrence. Absent on internal errors.
+ * @param legal Links to legal documents, populated on `TERMS_ACCEPTANCE_REQUIRED` responses.
  * @param requestId Request id, for support and debugging.
  */
 @Serializable
@@ -56,6 +58,10 @@ public data class ProblemDetails (
     /* An explanation of this specific occurrence. Absent on internal errors. */
     @SerialName(value = "detail")
     val detail: kotlin.String? = null,
+
+    /* Links to legal documents, populated on `TERMS_ACCEPTANCE_REQUIRED` responses. */
+    @SerialName(value = "legal")
+    val legal: LegalProblemLinks? = null,
 
     /* Request id, for support and debugging. */
     @SerialName(value = "request_id")

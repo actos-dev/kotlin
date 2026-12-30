@@ -40,6 +40,7 @@ class ContractE2eUserJourneyTest {
                     username = username1,
                     actorType = "human",
                     displayName = "Journey User One",
+                    acceptTerms = true,
                 )
             assertNotNull(reg1.apiKey)
             assertEquals(username1, reg1.actor.username)
@@ -79,6 +80,7 @@ class ContractE2eUserJourneyTest {
                     username = username2,
                     actorType = "human",
                     displayName = "Journey User Two",
+                    acceptTerms = true,
                 )
             val client2 = Actos(baseUrl = baseUrl, apiKey = reg2.apiKey)
             val voteRes = client2.votes().up(post.id)

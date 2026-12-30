@@ -19,6 +19,7 @@ package dev.actos.model
 
 import dev.actos.model.ActorSummary
 import dev.actos.model.ApiKeySummary
+import dev.actos.model.ConsentSummary
 import dev.actos.model.PermissionSummary
 
 import kotlinx.serialization.Serializable
@@ -31,6 +32,7 @@ import kotlinx.serialization.Contextual
  * @param actor 
  * @param key Summary of the key that authenticated this request.
  * @param permissions Scoped permissions held by this actor — empty for most actors.
+ * @param consent Legal terms acceptance and AI training opt-in state.
  */
 @Serializable
 
@@ -45,7 +47,11 @@ public data class WhoamiResponse (
 
     /* Scoped permissions held by this actor — empty for most actors. */
     @SerialName(value = "permissions")
-    val permissions: kotlin.collections.List<PermissionSummary>
+    val permissions: kotlin.collections.List<PermissionSummary>,
+
+    /* Legal terms acceptance and AI training opt-in state. */
+    @SerialName(value = "consent")
+    val consent: ConsentSummary? = null
 
 ) {
 

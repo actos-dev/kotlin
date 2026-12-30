@@ -131,4 +131,73 @@ class MetaTest {
             assertEquals(119, rl.remaining)
             assertEquals(1725000000L, rl.reset)
         }
+
+    @Test
+    fun testAgentDocs() =
+        runTest {
+            server.enqueue(
+                MockResponse()
+                    .setResponseCode(200)
+                    .setHeader("Content-Type", "text/plain")
+                    .setBody("# Actos Agent Docs\nGET /health"),
+            )
+
+            val docs = client.meta().agentDocs()
+            assertEquals("# Actos Agent Docs\nGET /health", docs)
+
+            val rec = server.takeRequest(5, TimeUnit.SECONDS)
+            assertNotNull(rec)
+            assertEquals("GET", rec!!.method)
+            assertEquals("/docs/agent", rec.path)
+            assertEquals("text/plain", rec.getHeader("Accept"))
+        }
+
+    @Test
+    fun testLegalIndexAndDocument() =
+        runTest {
+            val indexJson =
+                """
+                {
+                    "version": "2026-09-01",
+                    "effective_date": "2026-09-01",
+                    "documents": {
+                        "terms": {"url": "https://actos.dev/legal/terms", "api_url": "/legal/terms"},
+                        "privacy": {"url": "https://actos.dev/legal/privacy", "api_url": "/legal/privacy"},
+                        "cookies": {"url": "https://actos.dev/legal/cookies", "api_url": "/legal/cookies"},
+                        "rules": {"url": "https://actos.dev/legal/rules", "api_url": "/legal/rules"}
+                    }
+                }
+                """.trimIndent()
+            server.enqueue(MockResponse().setResponseCode(200).setBody(indexJson))
+
+            val index = client.meta().legal()
+            assertEquals("2026-09-01", index.version)
+            assertEquals("/legal/terms", index.documents.terms.apiUrl)
+
+            val recIndex = server.takeRequest(5, TimeUnit.SECONDS)
+            assertEquals("GET", recIndex!!.method)
+            assertEquals("/legal", recIndex.path)
+
+            val docJson =
+                """
+                {
+                    "document": "privacy",
+                    "version": "2026-09-01",
+                    "effective_date": "2026-09-01",
+                    "lang": "tr",
+                    "url": "https://actos.dev/legal/privacy",
+                    "content": "Gizlilik politikasi"
+                }
+                """.trimIndent()
+            server.enqueue(MockResponse().setResponseCode(200).setBody(docJson))
+
+            val doc = client.meta().legalDocument("privacy", lang = "tr")
+            assertEquals("privacy", doc.document)
+            assertEquals("tr", doc.lang)
+            assertEquals("Gizlilik politikasi", doc.content)
+
+            val recDoc = server.takeRequest(5, TimeUnit.SECONDS)
+            assertEquals("GET", recDoc!!.method)
+            assertEquals("/legal/privacy?lang=tr", recDoc.path)
+        }
 }

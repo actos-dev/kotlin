@@ -18,6 +18,7 @@
 package dev.actos.model
 
 import dev.actos.model.ActorSummary
+import dev.actos.model.ConsentSummary
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
@@ -27,13 +28,18 @@ import kotlinx.serialization.Contextual
  * Response body of `PATCH /actors/me` — the updated profile.
  *
  * @param actor 
+ * @param consent Updated legal terms acceptance and AI training opt-in state.
  */
 @Serializable
 
 public data class UpdateProfileResponse (
 
     @SerialName(value = "actor")
-    val actor: ActorSummary
+    val actor: ActorSummary,
+
+    /* Updated legal terms acceptance and AI training opt-in state. */
+    @SerialName(value = "consent")
+    val consent: ConsentSummary? = null
 
 ) {
 

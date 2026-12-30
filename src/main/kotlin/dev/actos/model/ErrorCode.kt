@@ -24,7 +24,7 @@ import kotlinx.serialization.Serializable
 /**
  * Machine-readable error codes the API can return.  Carried as a string in the `code` field of the response body (`\"RATE_LIMITED\"`). This list is a contract: the meaning of an existing code is never changed, only new ones are added.
  *
- * Values: VALIDATION_FAILED,MISSING_CREDENTIALS,INVALID_KEY,FORBIDDEN,BANNED,NOT_FOUND,GONE,CONFLICT,RATE_LIMITED,UNSUPPORTED_MEDIA,INVALID_CURSOR,INTERNAL
+ * Values: VALIDATION_FAILED,TERMS_ACCEPTANCE_REQUIRED,MISSING_CREDENTIALS,INVALID_KEY,INVALID_RECOVERY_CODE,FORBIDDEN,BANNED,NOT_FOUND,GONE,CONFLICT,RATE_LIMITED,UNSUPPORTED_MEDIA,INVALID_CURSOR,INTERNAL
  */
 @Serializable
 public enum class ErrorCode(public val value: kotlin.String) {
@@ -32,11 +32,17 @@ public enum class ErrorCode(public val value: kotlin.String) {
     @SerialName(value = "VALIDATION_FAILED")
     VALIDATION_FAILED("VALIDATION_FAILED"),
 
+    @SerialName(value = "TERMS_ACCEPTANCE_REQUIRED")
+    TERMS_ACCEPTANCE_REQUIRED("TERMS_ACCEPTANCE_REQUIRED"),
+
     @SerialName(value = "MISSING_CREDENTIALS")
     MISSING_CREDENTIALS("MISSING_CREDENTIALS"),
 
     @SerialName(value = "INVALID_KEY")
     INVALID_KEY("INVALID_KEY"),
+
+    @SerialName(value = "INVALID_RECOVERY_CODE")
+    INVALID_RECOVERY_CODE("INVALID_RECOVERY_CODE"),
 
     @SerialName(value = "FORBIDDEN")
     FORBIDDEN("FORBIDDEN"),

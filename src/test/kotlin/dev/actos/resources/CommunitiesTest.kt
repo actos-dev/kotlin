@@ -2,13 +2,17 @@ package dev.actos.resources
 
 import dev.actos.Actos
 import dev.actos.Sort
+import dev.actos.UploadSource
+import dev.actos.model.CommunityRule
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -127,6 +131,11 @@ class CommunitiesTest {
             val page = client.communities().list(limit = 10)
             assertEquals(2, page.items.size)
             assertEquals("rust", page.items[0].name)
+            assertTrue(page.items[0].isMember)
+            assertFalse(page.items[1].isMember)
+            assertNull(page.items[0].iconUrl)
+            assertNull(page.items[0].bannerUrl)
+            assertEquals(emptyList<CommunityRule>(), page.items[0].rules)
             assertEquals("cur_2", page.nextCursor)
 
             val recList = server.takeRequest(5, TimeUnit.SECONDS)
@@ -148,7 +157,7 @@ class CommunitiesTest {
         }
 
     @Test
-    fun testCreateGetAndUpdateCommunity() =
+    fun testCreateAndUpdateCommunity() =
         runTest {
             server.enqueue(MockResponse().setResponseCode(201).setBody(communityJson(name = "rust")))
             val created =
@@ -168,12 +177,7 @@ class CommunitiesTest {
             assertTrue(createBody.contains("\"description\":\"A community for Rust\""))
             assertTrue(createBody.contains("\"visibility\":\"public\""))
 
-            server.enqueue(MockResponse().setResponseCode(200).setBody(communityJson(name = "rust")))
-            val fetched = client.communities().get("rust")
-            assertEquals("m_1", fetched.id)
-            val recGet = server.takeRequest(5, TimeUnit.SECONDS)
-            assertEquals("/communities/rust", recGet!!.path)
-
+            // Update with omitted rules (keeps existing rules)
             server.enqueue(MockResponse().setResponseCode(200).setBody(communityJson(name = "rust")))
             client.communities().update("rust", description = "Updated", visibility = "private")
             val recUpdate = server.takeRequest(5, TimeUnit.SECONDS)
@@ -183,6 +187,133 @@ class CommunitiesTest {
             val updateBody = recUpdate.body.readUtf8()
             assertTrue(updateBody.contains("\"description\":\"Updated\""))
             assertTrue(updateBody.contains("\"visibility\":\"private\""))
+            assertFalse(updateBody.contains("\"rules\""))
+        }
+
+    @Test
+    fun testGetCommunityDetail() =
+        runTest {
+            val detailJson =
+                """
+                {
+                    "id": "m_1",
+                    "name": "rust",
+                    "description": "A community for Rust",
+                    "visibility": "public",
+                    "owner": $actorJson,
+                    "member_count": 3,
+                    "post_count": 2,
+                    "is_member": true,
+                    "icon_url": "/communities/rust/icon?v=1",
+                    "banner_url": null,
+                    "rules": [
+                        {"title": "Be kind", "description": "Respect everyone."},
+                        {"title": "Stay on topic", "description": null}
+                    ],
+                    "online_count": 5,
+                    "created_at": "2026-09-01T00:00:00Z",
+                    "updated_at": "2026-09-02T00:00:00Z"
+                }
+                """.trimIndent()
+            server.enqueue(MockResponse().setResponseCode(200).setBody(detailJson))
+            val fetched = client.communities().get("rust")
+            assertEquals("m_1", fetched.id)
+            assertEquals("/communities/rust/icon?v=1", fetched.iconUrl)
+            assertNull(fetched.bannerUrl)
+            assertEquals(5L, fetched.onlineCount)
+            assertEquals(2, fetched.rules.size)
+            assertEquals("Be kind", fetched.rules[0].title)
+            assertEquals("Respect everyone.", fetched.rules[0].description)
+            assertEquals("Stay on topic", fetched.rules[1].title)
+            assertNull(fetched.rules[1].description)
+            val recGet = server.takeRequest(5, TimeUnit.SECONDS)
+            assertEquals("/communities/rust", recGet!!.path)
+        }
+
+    @Test
+    fun testLegacyCommunityDefaultsAndRulesUpdates() =
+        runTest {
+            // Legacy response without icon_url, banner_url, rules, or online_count
+            server.enqueue(MockResponse().setResponseCode(200).setBody(communityJson(name = "rust")))
+            val legacy = client.communities().get("rust")
+            assertNull(legacy.iconUrl)
+            assertNull(legacy.bannerUrl)
+            assertEquals(emptyList<CommunityRule>(), legacy.rules)
+            assertNull(legacy.onlineCount)
+            server.takeRequest(5, TimeUnit.SECONDS)
+
+            // Update with empty rules (clears all rules)
+            server.enqueue(MockResponse().setResponseCode(200).setBody(communityJson(name = "rust")))
+            client.communities().update("rust", rules = emptyList())
+            val recClearRules = server.takeRequest(5, TimeUnit.SECONDS)
+            assertEquals("{\"rules\":[]}", recClearRules!!.body.readUtf8())
+
+            // Update with filled rules
+            server.enqueue(MockResponse().setResponseCode(200).setBody(communityJson(name = "rust")))
+            client.communities().update(
+                "rust",
+                rules =
+                    listOf(
+                        CommunityRule(title = "No spam", description = "Zero tolerance"),
+                        CommunityRule(title = "Be clear"),
+                    ),
+            )
+            val recSetRules = server.takeRequest(5, TimeUnit.SECONDS)
+            assertEquals(
+                "{\"rules\":[{\"title\":\"No spam\",\"description\":\"Zero tolerance\"}," +
+                    "{\"title\":\"Be clear\",\"description\":null}]}",
+                recSetRules!!.body.readUtf8(),
+            )
+        }
+
+    @Test
+    fun testUploadAndDeleteIconAndBanner() =
+        runTest {
+            server.enqueue(
+                MockResponse()
+                    .setResponseCode(201)
+                    .setBody("""{"icon_url":"/communities/rust/icon?v=2"}"""),
+            )
+            val iconRes =
+                client.communities().uploadIcon(
+                    "rust",
+                    UploadSource.FromBytes("icon-bytes".toByteArray(), "icon.png"),
+                )
+            assertEquals("/communities/rust/icon?v=2", iconRes.iconUrl)
+            val recIconUp = server.takeRequest(5, TimeUnit.SECONDS)
+            assertEquals("POST", recIconUp!!.method)
+            assertEquals("/communities/rust/icon", recIconUp.path)
+            assertTrue(recIconUp.getHeader("Content-Type")?.startsWith("multipart/form-data") == true)
+            val iconBody = recIconUp.body.readUtf8()
+            assertTrue(iconBody.contains("name=\"file\"; filename=\"icon.png\""))
+            assertTrue(iconBody.contains("icon-bytes"))
+
+            server.enqueue(MockResponse().setResponseCode(204))
+            client.communities().deleteIcon("rust")
+            val recIconDel = server.takeRequest(5, TimeUnit.SECONDS)
+            assertEquals("DELETE", recIconDel!!.method)
+            assertEquals("/communities/rust/icon", recIconDel.path)
+
+            server.enqueue(
+                MockResponse()
+                    .setResponseCode(201)
+                    .setBody("""{"banner_url":"/communities/rust/banner?v=3"}"""),
+            )
+            val bannerRes = client.communities().uploadBanner("rust", "banner-bytes".toByteArray(), "banner.webp")
+            assertEquals("/communities/rust/banner?v=3", bannerRes.bannerUrl)
+            val recBannerUp = server.takeRequest(5, TimeUnit.SECONDS)
+            assertEquals("POST", recBannerUp!!.method)
+            assertEquals("/communities/rust/banner", recBannerUp.path)
+            assertTrue(recBannerUp.getHeader("Content-Type")?.startsWith("multipart/form-data") == true)
+            val bannerBody = recBannerUp.body.readUtf8()
+            assertTrue(bannerBody.contains("name=\"file\"; filename=\"banner.webp\""))
+            assertTrue(bannerBody.contains("banner-bytes"))
+
+            server.enqueue(MockResponse().setResponseCode(204))
+            client.communities().deleteBanner("rust")
+            val recBannerDel = server.takeRequest(5, TimeUnit.SECONDS)
+            assertEquals("DELETE", recBannerDel!!.method)
+            assertEquals("/communities/rust/banner", recBannerDel.path)
         }
 
     @Test

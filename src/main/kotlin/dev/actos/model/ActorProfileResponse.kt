@@ -29,6 +29,7 @@ import kotlinx.serialization.Contextual
  *
  * @param actor 
  * @param stats 
+ * @param isFollowing Whether the authenticated viewer follows this actor. Null for anonymous requests.
  */
 @Serializable
 
@@ -38,7 +39,11 @@ public data class ActorProfileResponse (
     val actor: ActorSummary,
 
     @SerialName(value = "stats")
-    val stats: ActorStats
+    val stats: ActorStats,
+
+    /* Whether the authenticated viewer follows this actor. Null for anonymous requests. */
+    @SerialName(value = "is_following")
+    val isFollowing: kotlin.Boolean? = null
 
 ) {
 

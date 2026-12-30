@@ -12,6 +12,7 @@ import dev.actos.model.CommentListResponse
 import dev.actos.model.ContentSummary
 import dev.actos.model.DeleteAccountRequest
 import dev.actos.model.PostListResponse
+import dev.actos.model.UpdateProfileResponse
 import dev.actos.paginateFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.json.JsonElement
@@ -77,11 +78,15 @@ public class ActorsResource internal constructor(
      * - [Patch.Value]: field is updated with the given string.
      *
      * The avatar is no longer part of this call — use [uploadAvatar] and [deleteAvatar] instead.
+     *
+     * @param aiTrainingOptIn Optional toggle for AI model training opt-in; `null` leaves it unchanged.
+     * @return [UpdateProfileResponse] containing the updated actor profile and consent state.
      */
     public suspend fun updateMe(
         displayName: Patch<String> = Patch.Unchanged,
         bio: Patch<String> = Patch.Unchanged,
-    ): ActorSummary {
+        aiTrainingOptIn: Boolean? = null,
+    ): UpdateProfileResponse {
         val jsonMap =
             buildMap<String, JsonElement> {
                 when (displayName) {
@@ -93,6 +98,9 @@ public class ActorsResource internal constructor(
                     is Patch.Unchanged -> {}
                     is Patch.Clear -> put("bio", JsonNull)
                     is Patch.Value -> put("bio", JsonPrimitive(bio.value))
+                }
+                if (aiTrainingOptIn != null) {
+                    put("ai_training_opt_in", JsonPrimitive(aiTrainingOptIn))
                 }
             }
         val body = JsonObject(jsonMap).toString().toRequestBody(JSON_MEDIA_TYPE)
@@ -106,10 +114,12 @@ public class ActorsResource internal constructor(
     public suspend fun updateMe(
         displayName: String?,
         bio: String?,
-    ): ActorSummary =
+        aiTrainingOptIn: Boolean? = null,
+    ): UpdateProfileResponse =
         updateMe(
             displayName = Patch.of(displayName),
             bio = Patch.of(bio),
+            aiTrainingOptIn = aiTrainingOptIn,
         )
 
     /**

@@ -23,11 +23,13 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * The statistics block in the `GET /actors/{username}` response.  Computed with a single aggregate query over the contents table (live rows only), not with one query per actor.
+ * The statistics block in the `GET /actors/{username}` response.  Counts include live content and follow relationships with active accounts.
  *
  * @param commentCount 
  * @param postCount 
  * @param totalScore 
+ * @param followerCount 
+ * @param followingCount 
  */
 @Serializable
 
@@ -40,7 +42,13 @@ public data class ActorStats (
     val postCount: kotlin.Long,
 
     @SerialName(value = "total_score")
-    val totalScore: kotlin.Long
+    val totalScore: kotlin.Long,
+
+    @SerialName(value = "follower_count")
+    val followerCount: kotlin.Long? = null,
+
+    @SerialName(value = "following_count")
+    val followingCount: kotlin.Long? = null
 
 ) {
 

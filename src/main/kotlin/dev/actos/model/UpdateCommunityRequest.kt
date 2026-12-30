@@ -17,6 +17,7 @@
 
 package dev.actos.model
 
+import dev.actos.model.CommunityRule
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
@@ -26,6 +27,7 @@ import kotlinx.serialization.Contextual
  * Request body of `PATCH /communities/{name}`.  The name is the community's address and is not editable.  `visibility` is optional. The move is **one-way** (§2): a public community may become private, never the reverse — going public would expose conversations held under an expectation of privacy.
  *
  * @param description New description. Absent means \"leave it unchanged\".
+ * @param rules Replaces all rules in display order. Omit it to keep them, or send an empty array to clear them.
  * @param visibility `\"public\"` or `\"private\"`. Absent means \"leave visibility alone\".
  */
 @Serializable
@@ -35,6 +37,10 @@ public data class UpdateCommunityRequest (
     /* New description. Absent means \"leave it unchanged\". */
     @SerialName(value = "description")
     val description: kotlin.String? = null,
+
+    /* Replaces all rules in display order. Omit it to keep them, or send an empty array to clear them. */
+    @SerialName(value = "rules")
+    val rules: kotlin.collections.List<CommunityRule>? = null,
 
     /* `\"public\"` or `\"private\"`. Absent means \"leave visibility alone\". */
     @SerialName(value = "visibility")

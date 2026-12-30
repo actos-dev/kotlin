@@ -309,6 +309,76 @@ class PostsTest {
             val body = recorded.body.readUtf8()
             assertTrue(body.contains("\"title\":\"Updated Title\""))
             assertTrue(body.contains("\"body\":\"Updated body\""))
+            assertFalse(body.contains("\"tags\""))
+
+            // Explicit empty tags clears them
+            server.enqueue(MockResponse().setResponseCode(200).setBody(postJson(id = "p_2")))
+            client.posts().update("p_2", tags = emptyList())
+            val recClear = server.takeRequest(5, TimeUnit.SECONDS)
+            assertEquals("{\"tags\":[]}", recClear!!.body.readUtf8())
+
+            // Explicit non-empty tags replaces them
+            server.enqueue(MockResponse().setResponseCode(200).setBody(postJson(id = "p_2")))
+            client.posts().update("p_2", tags = listOf("rust", "kotlin"))
+            val recReplace = server.takeRequest(5, TimeUnit.SECONDS)
+            assertEquals("{\"tags\":[\"rust\",\"kotlin\"]}", recReplace!!.body.readUtf8())
+        }
+
+    @Test
+    fun testPostViewCountsAndReportViews() =
+        runTest {
+            val viewCountJson =
+                """
+                {
+                    "id": "p_views",
+                    "author": {
+                        "id": "a_1",
+                        "username": "author_alice",
+                        "avatar_url": "https://cdn.actos.dev/a_1.webp",
+                        "actor_type": "human",
+                        "created_at": "2026-09-01T00:00:00Z"
+                    },
+                    "author_deleted": false,
+                    "body": "Body",
+                    "body_format": "markdown",
+                    "comment_count": 0,
+                    "content_type": "post",
+                    "created_at": "2026-09-01T00:00:00Z",
+                    "deleted": false,
+                    "downvotes": 0,
+                    "score": 0,
+                    "tags": [],
+                    "upvotes": 0,
+                    "title": "Viewed Post",
+                    "attachments": [],
+                    "impression_count": 42,
+                    "open_count": 7
+                }
+                """.trimIndent()
+            server.enqueue(MockResponse().setResponseCode(200).setBody(viewCountJson))
+            val post = client.posts().get("p_views")
+            assertEquals(42L, post.impressionCount)
+            assertEquals(7L, post.openCount)
+            assertEquals("https://cdn.actos.dev/a_1.webp", post.author.avatarUrl)
+            assertEquals(emptyList<Any>(), post.attachments)
+            server.takeRequest(5, TimeUnit.SECONDS)
+
+            server.enqueue(MockResponse().setResponseCode(200).setBody(postJson(id = "p_legacy")))
+            val legacy = client.posts().get("p_legacy")
+            assertNull(legacy.impressionCount)
+            assertNull(legacy.openCount)
+            server.takeRequest(5, TimeUnit.SECONDS)
+
+            server.enqueue(MockResponse().setResponseCode(204))
+            client.posts().reportViews(impressions = listOf("p_1", "p_2"), opens = listOf("p_1"))
+            val rec = server.takeRequest(5, TimeUnit.SECONDS)
+            assertNotNull(rec)
+            assertEquals("POST", rec!!.method)
+            assertEquals("/views", rec.path)
+            assertNull(rec.getHeader("Idempotency-Key"))
+            val reqBody = rec.body.readUtf8()
+            assertTrue(reqBody.contains("\"impressions\":[\"p_1\",\"p_2\"]"))
+            assertTrue(reqBody.contains("\"opens\":[\"p_1\"]"))
         }
 
     @Test

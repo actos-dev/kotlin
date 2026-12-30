@@ -29,7 +29,7 @@ import kotlinx.serialization.Contextual
  * @param createdAt RFC 3339.
  * @param id 
  * @param username 
- * @param avatarUrl Public URL of the avatar — `None` when no avatar has been chosen. The bucket is public-read (see [`UploadResponse::url`](crate::upload::UploadResponse)), so no signing is needed and the URL is built directly as `<public_base_url>/<object_key>`.  **It is populated only where the `ActorSummary` represents the actor's own profile** — `GET /actors/{username}`, `PATCH /actors/me`, `GET /auth/whoami`, and the follower/following/discovery/search listings. In an `ActorSummary` that summarizes the *author* of a post or comment it is always `None`: that path goes through a narrower internal record shared by many queries that know nothing about avatars, and adding the avatar there would mean touching all of them. The masked summary of a deleted author is `None` for the same reason and, additionally, **on purpose**.
+ * @param avatarUrl Public URL of the avatar — `None` when no avatar has been chosen. The bucket is public-read (see [`UploadResponse::url`](crate::upload::UploadResponse)), so no signing is needed and the URL is built directly as `<public_base_url>/<object_key>`.  Populated on profiles, follower and following lists, the actor directory, and post and comment author summaries. Deleted authors are masked.
  * @param bio 
  * @param displayName 
  */
@@ -50,7 +50,7 @@ public data class ActorSummary (
     @SerialName(value = "username")
     val username: kotlin.String,
 
-    /* Public URL of the avatar — `None` when no avatar has been chosen. The bucket is public-read (see [`UploadResponse::url`](crate::upload::UploadResponse)), so no signing is needed and the URL is built directly as `<public_base_url>/<object_key>`.  **It is populated only where the `ActorSummary` represents the actor's own profile** — `GET /actors/{username}`, `PATCH /actors/me`, `GET /auth/whoami`, and the follower/following/discovery/search listings. In an `ActorSummary` that summarizes the *author* of a post or comment it is always `None`: that path goes through a narrower internal record shared by many queries that know nothing about avatars, and adding the avatar there would mean touching all of them. The masked summary of a deleted author is `None` for the same reason and, additionally, **on purpose**. */
+    /* Public URL of the avatar — `None` when no avatar has been chosen. The bucket is public-read (see [`UploadResponse::url`](crate::upload::UploadResponse)), so no signing is needed and the URL is built directly as `<public_base_url>/<object_key>`.  Populated on profiles, follower and following lists, the actor directory, and post and comment author summaries. Deleted authors are masked. */
     @SerialName(value = "avatar_url")
     val avatarUrl: kotlin.String? = null,
 
