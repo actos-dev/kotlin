@@ -1,7 +1,9 @@
 package dev.actos
 
 import dev.actos.model.ErrorCode
+import dev.actos.model.LegalProblemLinks
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.Response
@@ -37,6 +39,7 @@ public open class ActosApiException(
     public val requestId: String?,
     public val rateLimit: RateLimit? = null,
     cause: Throwable? = null,
+    public val legal: LegalProblemLinks? = null,
 ) : ActosException(
         message = formatApiErrorMessage(status, code, detail, requestId),
         cause = cause,
@@ -48,7 +51,26 @@ public open class ValidationException(
     requestId: String? = null,
     rateLimit: RateLimit? = null,
     cause: Throwable? = null,
-) : ActosApiException(status, ErrorCode.VALIDATION_FAILED, detail, requestId, rateLimit, cause)
+    code: ErrorCode? = ErrorCode.VALIDATION_FAILED,
+    legal: LegalProblemLinks? = null,
+) : ActosApiException(status, code, detail, requestId, rateLimit, cause, legal)
+
+public class TermsAcceptanceRequiredException(
+    status: Int = STATUS_BAD_REQUEST,
+    detail: String = "Terms acceptance is required",
+    requestId: String? = null,
+    legal: LegalProblemLinks? = null,
+    rateLimit: RateLimit? = null,
+    cause: Throwable? = null,
+) : ValidationException(
+        status = status,
+        detail = detail,
+        requestId = requestId,
+        rateLimit = rateLimit,
+        cause = cause,
+        code = ErrorCode.TERMS_ACCEPTANCE_REQUIRED,
+        legal = legal,
+    )
 
 public class InvalidCursorException(
     status: Int = STATUS_BAD_REQUEST,
@@ -188,6 +210,7 @@ public fun createApiException(
             requestId = finalRequestId,
             rateLimit = rateLimit,
             retryAfter = retryAfter,
+            legal = parsed.legal,
         )
 
     return if (parsed.errorCode != null) {
@@ -199,6 +222,7 @@ public fun createApiException(
             detail = ctx.detail,
             requestId = ctx.requestId,
             rateLimit = ctx.rateLimit,
+            legal = ctx.legal,
         )
     } else {
         createExceptionFromStatusCode(ctx)
@@ -211,6 +235,7 @@ private data class ErrorContext(
     val requestId: String?,
     val rateLimit: RateLimit?,
     val retryAfter: Long?,
+    val legal: LegalProblemLinks? = null,
 )
 
 private data class ParsedPayload(
@@ -219,6 +244,7 @@ private data class ParsedPayload(
     val hasUnknownCode: Boolean = false,
     val detail: String = "",
     val requestId: String? = null,
+    val legal: LegalProblemLinks? = null,
 )
 
 private fun parseProblemPayload(bodyString: String?): ParsedPayload {
@@ -231,6 +257,10 @@ private fun parseProblemPayload(bodyString: String?): ParsedPayload {
         val detailVal = root["detail"]?.jsonPrimitive?.content ?: root["title"]?.jsonPrimitive?.content ?: ""
         val reqIdVal = root["request_id"]?.jsonPrimitive?.content ?: root["requestId"]?.jsonPrimitive?.content
         val rawCode = root["code"]?.jsonPrimitive?.content
+        val legalLinks =
+            root["legal"]?.let { element ->
+                runCatching { ActosJson.decodeFromJsonElement<LegalProblemLinks>(element) }.getOrNull()
+            }
 
         val (matchedCode, isUnknown) =
             if (rawCode != null) {
@@ -250,6 +280,7 @@ private fun parseProblemPayload(bodyString: String?): ParsedPayload {
             hasUnknownCode = isUnknown,
             detail = detailVal,
             requestId = reqIdVal,
+            legal = legalLinks,
         )
     } catch (_: Exception) {
         val fallbackDetail = if (bodyString.length <= MAX_FALLBACK_BODY_LENGTH) bodyString.trim() else ""
@@ -260,10 +291,17 @@ private fun parseProblemPayload(bodyString: String?): ParsedPayload {
 private fun createExceptionFromErrorCode(
     code: ErrorCode,
     ctx: ErrorContext,
-): ActosApiException =
+): ActosApiException = createClientErrorFromCode(code, ctx) ?: createResourceOrServerErrorFromCode(code, ctx)
+
+private fun createClientErrorFromCode(
+    code: ErrorCode,
+    ctx: ErrorContext,
+): ActosApiException? =
     when (code) {
         ErrorCode.VALIDATION_FAILED ->
-            ValidationException(ctx.status, ctx.detail, ctx.requestId, ctx.rateLimit)
+            ValidationException(ctx.status, ctx.detail, ctx.requestId, ctx.rateLimit, legal = ctx.legal)
+        ErrorCode.TERMS_ACCEPTANCE_REQUIRED ->
+            TermsAcceptanceRequiredException(ctx.status, ctx.detail, ctx.requestId, ctx.legal, ctx.rateLimit)
         ErrorCode.INVALID_CURSOR ->
             InvalidCursorException(ctx.status, ctx.detail, ctx.requestId, ctx.rateLimit)
         ErrorCode.MISSING_CREDENTIALS ->
@@ -276,6 +314,22 @@ private fun createExceptionFromErrorCode(
             )
         ErrorCode.INVALID_KEY ->
             InvalidKeyException(ctx.status, ctx.detail, ctx.requestId, ctx.rateLimit)
+        ErrorCode.INVALID_RECOVERY_CODE ->
+            AuthenticationException(
+                ctx.status,
+                ErrorCode.INVALID_RECOVERY_CODE,
+                ctx.detail,
+                ctx.requestId,
+                ctx.rateLimit,
+            )
+        else -> null
+    }
+
+private fun createResourceOrServerErrorFromCode(
+    code: ErrorCode,
+    ctx: ErrorContext,
+): ActosApiException =
+    when (code) {
         ErrorCode.FORBIDDEN ->
             ForbiddenException(
                 ctx.status,
@@ -304,6 +358,7 @@ private fun createExceptionFromErrorCode(
             )
         ErrorCode.INTERNAL ->
             InternalServerException(ctx.status, ctx.detail, ctx.requestId, ctx.rateLimit)
+        else -> ActosApiException(ctx.status, code, ctx.detail, ctx.requestId, ctx.rateLimit, legal = ctx.legal)
     }
 
 private fun createExceptionFromStatusCode(ctx: ErrorContext): ActosApiException =

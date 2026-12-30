@@ -2,7 +2,10 @@ package dev.actos.resources
 
 import dev.actos.ActosVersion
 import dev.actos.Transport
+import dev.actos.model.LegalDocumentResponse
+import dev.actos.model.LegalIndexResponse
 import kotlinx.serialization.json.JsonElement
+import okhttp3.Headers
 
 /**
  * Combined SDK and server version information.
@@ -62,6 +65,49 @@ public class MetaResource internal constructor(
      */
     public suspend fun openapi(): JsonElement {
         val response = transport.get("/openapi.json")
+        return response.parseJson()
+    }
+
+    /**
+     * Retrieves the compact plain-text API reference for agents (`GET /docs/agent`).
+     *
+     * Exempt from authentication and rate limits.
+     */
+    public suspend fun agentDocs(): String {
+        val response =
+            transport.get(
+                path = "/docs/agent",
+                headers = Headers.headersOf("Accept", "text/plain"),
+            )
+        return response.use { it.body?.string().orEmpty() }
+    }
+
+    /**
+     * Lists published legal documents and the current legal version (`GET /legal`).
+     *
+     * No authentication required.
+     */
+    public suspend fun legal(): LegalIndexResponse {
+        val response = transport.get("/legal")
+        return response.parseJson()
+    }
+
+    /**
+     * Reads a published legal document (`GET /legal/{doc}`).
+     *
+     * No authentication required. Valid `doc` values are `"terms"`, `"privacy"`,
+     * `"cookies"`, and `"rules"`.
+     *
+     * @param doc Legal document identifier (`terms`, `privacy`, `cookies`, or `rules`).
+     * @param lang Optional language code (`tr` or `en`). When omitted, the server selects
+     *             based on `Accept-Language`, defaulting to `en`.
+     */
+    public suspend fun legalDocument(
+        doc: String,
+        lang: String? = null,
+    ): LegalDocumentResponse {
+        val queryParams = mapOf("lang" to lang)
+        val response = transport.get("/legal/$doc", queryParams = queryParams)
         return response.parseJson()
     }
 }

@@ -49,13 +49,15 @@ class ErrorsTest {
             .build()
 
     @Test
-    fun testAll12ErrorCodesMapToCorrectSubclass() {
+    fun testAll14ErrorCodesMapToCorrectSubclass() {
         val testCases =
             listOf(
                 Triple(ErrorCode.VALIDATION_FAILED, 400, ValidationException::class),
+                Triple(ErrorCode.TERMS_ACCEPTANCE_REQUIRED, 400, TermsAcceptanceRequiredException::class),
                 Triple(ErrorCode.INVALID_CURSOR, 400, InvalidCursorException::class),
                 Triple(ErrorCode.MISSING_CREDENTIALS, 401, AuthenticationException::class),
                 Triple(ErrorCode.INVALID_KEY, 401, InvalidKeyException::class),
+                Triple(ErrorCode.INVALID_RECOVERY_CODE, 401, AuthenticationException::class),
                 Triple(ErrorCode.FORBIDDEN, 403, ForbiddenException::class),
                 Triple(ErrorCode.BANNED, 403, BannedException::class),
                 Triple(ErrorCode.NOT_FOUND, 404, NotFoundException::class),
@@ -213,6 +215,41 @@ class ErrorsTest {
 
         val conn = ApiConnectionException("conn")
         assertTrue(conn.isRetryable)
+    }
+
+    @Test
+    fun testTermsAcceptanceRequiredExposesLegalLinks() {
+        val json =
+            """
+            {
+                "type": "https://api.actos.dev/errors/terms-acceptance-required",
+                "title": "Terms Acceptance Required",
+                "status": 400,
+                "code": "TERMS_ACCEPTANCE_REQUIRED",
+                "detail": "You must accept the terms of service to register.",
+                "request_id": "req_terms_01",
+                "legal": {
+                    "version": "2026-09-01",
+                    "api_url": "https://api.actos.dev/legal",
+                    "terms": "https://actos.dev/legal/terms",
+                    "privacy": "https://actos.dev/legal/privacy",
+                    "cookies": "https://actos.dev/legal/cookies",
+                    "rules": "https://actos.dev/legal/rules"
+                }
+            }
+            """.trimIndent()
+
+        val ex = createApiException(mockResponse(400), json)
+        assertTrue(ex is TermsAcceptanceRequiredException)
+        assertTrue(ex is ValidationException)
+        assertEquals(ErrorCode.TERMS_ACCEPTANCE_REQUIRED, ex.code)
+        assertNotNull(ex.legal)
+        assertEquals("2026-09-01", ex.legal!!.version)
+        assertEquals("https://api.actos.dev/legal", ex.legal!!.apiUrl)
+        assertEquals("https://actos.dev/legal/terms", ex.legal!!.terms)
+        assertEquals("https://actos.dev/legal/privacy", ex.legal!!.privacy)
+        assertEquals("https://actos.dev/legal/cookies", ex.legal!!.cookies)
+        assertEquals("https://actos.dev/legal/rules", ex.legal!!.rules)
     }
 
     @Test

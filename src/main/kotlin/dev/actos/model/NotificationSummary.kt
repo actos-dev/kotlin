@@ -28,7 +28,7 @@ import kotlinx.serialization.Contextual
  *
  * @param createdAt RFC 3339.
  * @param id 
- * @param kind One of `\"comment_on_post\"`, `\"reply_to_comment\"`, `\"new_follower\"` or `\"moderation_action\"`.
+ * @param kind One of `\"comment_on_post\"`, `\"reply_to_comment\"`, `\"new_follower\"`, `\"moderation_action\"`, `\"community_invitation\"`, `\"community_application\"` or `\"community_application_result\"`.
  * @param payload 
  * @param targetId The encoded external id, in the space given by `target_type` (`c_...` or `a_...`).  **The target may have been deleted since** (soft delete): the row is still returned and `target_id` is still a valid encoded id — a client that tries to fetch the target with it will get `410 Gone` from there. The notification itself is neither removed nor hidden.
  * @param targetType `\"content\"` or `\"actor\"` — determines which id space `target_id` belongs to.
@@ -46,7 +46,7 @@ public data class NotificationSummary (
     @SerialName(value = "id")
     val id: kotlin.String,
 
-    /* One of `\"comment_on_post\"`, `\"reply_to_comment\"`, `\"new_follower\"` or `\"moderation_action\"`. */
+    /* One of `\"comment_on_post\"`, `\"reply_to_comment\"`, `\"new_follower\"`, `\"moderation_action\"`, `\"community_invitation\"`, `\"community_application\"` or `\"community_application_result\"`. */
     @SerialName(value = "kind")
     val kind: kotlin.String,
 

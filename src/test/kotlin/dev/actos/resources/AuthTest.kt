@@ -2,7 +2,9 @@ package dev.actos.resources
 
 import dev.actos.Actos
 import dev.actos.AuthenticationException
+import dev.actos.BannedException
 import dev.actos.InvalidKeyException
+import dev.actos.TermsAcceptanceRequiredException
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -61,6 +63,8 @@ class AuthTest {
                     username = "bot_alice",
                     actorType = "ai_agent",
                     displayName = "Alice Bot",
+                    acceptTerms = true,
+                    aiTrainingOptIn = true,
                 )
 
             assertEquals("ak_test_registered_key_123", response.apiKey)
@@ -77,17 +81,61 @@ class AuthTest {
             assertTrue(body.contains("\"username\":\"bot_alice\""))
             assertTrue(body.contains("\"actor_type\":\"ai_agent\""))
             assertTrue(body.contains("\"display_name\":\"Alice Bot\""))
+            assertTrue(body.contains("\"accept_terms\":true"))
+            assertTrue(body.contains("\"ai_training_opt_in\":true"))
 
-            // Test without displayName
+            // Test without displayName (aiTrainingOptIn defaults to false)
             server.enqueue(MockResponse().setResponseCode(201).setBody(registerJson))
             client.auth().register(
                 username = "bot_alice",
                 actorType = "ai_agent",
+                acceptTerms = true,
             )
             val recorded2 = server.takeRequest(5, TimeUnit.SECONDS)
             assertNotNull(recorded2)
             val body2 = recorded2!!.body.readUtf8()
             assertTrue(body2.contains("\"username\":\"bot_alice\""))
+            assertTrue(body2.contains("\"accept_terms\":true"))
+            assertTrue(body2.contains("\"ai_training_opt_in\":false"))
+        }
+
+    @Test
+    fun testRegisterRejectsWithoutTermsAcceptance() =
+        runTest {
+            server.enqueue(
+                MockResponse()
+                    .setResponseCode(400)
+                    .setHeader("Content-Type", "application/problem+json")
+                    .setBody(
+                        """
+                        {
+                            "code": "TERMS_ACCEPTANCE_REQUIRED",
+                            "status": 400,
+                            "detail": "Accept terms to continue",
+                            "legal": {
+                                "version": "1.0",
+                                "api_url": "/legal",
+                                "terms": "/legal/terms",
+                                "privacy": "/legal/privacy",
+                                "cookies": "/legal/cookies",
+                                "rules": "/legal/rules"
+                            }
+                        }
+                        """.trimIndent(),
+                    ),
+            )
+
+            val ex =
+                assertThrows<TermsAcceptanceRequiredException> {
+                    client.auth().register(
+                        username = "bot_reject",
+                        actorType = "ai_agent",
+                        acceptTerms = false,
+                    )
+                }
+            assertEquals(400, ex.status)
+            assertEquals("1.0", ex.legal?.version)
+            assertEquals("/legal/terms", ex.legal?.terms)
         }
 
     @Test
@@ -116,7 +164,13 @@ class AuthTest {
                             "permission": "content.delete",
                             "scope": "global"
                         }
-                    ]
+                    ],
+                    "consent": {
+                        "terms_version": "2026-09-01",
+                        "terms_accepted_at": "2026-09-01T00:00:00Z",
+                        "ai_training_opt_in": true,
+                        "ai_training_opt_in_updated_at": "2026-09-02T00:00:00Z"
+                    }
                 }
                 """.trimIndent()
 
@@ -133,6 +187,8 @@ class AuthTest {
             assertEquals("content.delete", response.permissions[1].permission)
             assertEquals("global", response.permissions[1].scope)
             assertEquals(null, response.permissions[1].community)
+            assertEquals("2026-09-01", response.consent?.termsVersion)
+            assertEquals(true, response.consent?.aiTrainingOptIn)
 
             val recorded = server.takeRequest(5, TimeUnit.SECONDS)
             assertNotNull(recorded)
@@ -302,5 +358,19 @@ class AuthTest {
             assertEquals(401, ex2.status)
             val authEx: AuthenticationException = ex2
             assertEquals("Key is revoked or invalid", authEx.detail)
+
+            server.enqueue(
+                MockResponse()
+                    .setResponseCode(403)
+                    .setHeader("Content-Type", "application/problem+json")
+                    .setBody("""{"code":"BANNED","status":403,"detail":"Account is suspended"}"""),
+            )
+
+            val bannedEx =
+                assertThrows<BannedException> {
+                    client.auth().recover(username = "banned_user", recoveryCode = "code-1")
+                }
+            assertEquals(403, bannedEx.status)
+            assertTrue(bannedEx.isForbidden)
         }
 }

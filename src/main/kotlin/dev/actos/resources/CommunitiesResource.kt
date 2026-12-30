@@ -3,11 +3,16 @@ package dev.actos.resources
 import dev.actos.Page
 import dev.actos.Sort
 import dev.actos.Transport
+import dev.actos.UploadSource
 import dev.actos.model.ApplicationListResponse
 import dev.actos.model.ApplicationSummary
+import dev.actos.model.CommunityBannerResponse
+import dev.actos.model.CommunityDetail
+import dev.actos.model.CommunityIconResponse
 import dev.actos.model.CommunityListResponse
 import dev.actos.model.CommunityMemberListResponse
 import dev.actos.model.CommunityMemberSummary
+import dev.actos.model.CommunityRule
 import dev.actos.model.CommunitySummary
 import dev.actos.model.ContentSummary
 import dev.actos.model.CreateApplicationRequest
@@ -17,9 +22,17 @@ import dev.actos.model.InvitationListResponse
 import dev.actos.model.InvitationSummary
 import dev.actos.model.PostListResponse
 import dev.actos.model.SuccessorRequest
-import dev.actos.model.UpdateCommunityRequest
 import dev.actos.paginateFlow
 import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.File
+import java.io.InputStream
 
 /**
  * Communities: the directory, membership, moderation queues, and invitations.
@@ -27,6 +40,7 @@ import kotlinx.coroutines.flow.Flow
  * A community is a named, optionally private space that posts may belong to.
  * Independent posts remain first-class: `content.community` is `null` for them.
  */
+@Suppress("TooManyFunctions")
 public class CommunitiesResource internal constructor(
     internal val transport: Transport,
 ) {
@@ -94,44 +108,195 @@ public class CommunitiesResource internal constructor(
      * Reads a community by name.
      *
      * A private community the viewer may not see inside returns a cover summary
-     * (`isMember = false`, both counts zero) rather than an error.
+     * (`isMember = false`, both counts zero, null image URLs, empty rules, and null
+     * `onlineCount`) rather than an error.
+     *
+     * Image URLs (`iconUrl`, `bannerUrl`) may be relative to the API origin. Images of
+     * private communities require the API key, so a plain `<img>` tag or unauthenticated
+     * download will fail for them — fetch them via [dev.actos.Actos.request] or an
+     * authenticated HTTP client instead.
      *
      * @param name The community name.
-     * @return [CommunitySummary] of the requested community.
+     * @return [CommunityDetail] of the requested community, including `onlineCount`.
      * @throws dev.actos.NotFoundException if the community does not exist (404).
      */
-    public suspend fun get(name: String): CommunitySummary {
+    public suspend fun get(name: String): CommunityDetail {
         val response = transport.get("/communities/$name")
         return response.parseJson()
     }
 
     /**
-     * Edits a community's description or visibility.
+     * Edits a community's description, visibility, or rules.
      *
      * Requires moderator or owner permissions (`[M]`). The name is not editable,
      * and visibility may only move `"public"` to `"private"`.
      *
+     * Rules replacement distinguishes omitted from empty:
+     * - `rules = null` (default): omitted from the request payload; existing rules are kept.
+     * - `rules = emptyList()`: sends `"rules": []`; clears all rules.
+     * - `rules = listOf(...)`: replaces all rules in display order (max 10).
+     *
      * @param name The community name.
      * @param description New description, or `null` to leave it unchanged.
      * @param visibility `"public"` or `"private"`, or `null` to leave it unchanged.
+     * @param rules Optional replacement rules; `null` leaves existing rules unchanged,
+     *              an empty list clears them.
      * @return [CommunitySummary] of the updated community.
      */
     public suspend fun update(
         name: String,
         description: String? = null,
         visibility: String? = null,
+        rules: List<CommunityRule>? = null,
     ): CommunitySummary {
-        val request =
-            UpdateCommunityRequest(
-                description = description,
-                visibility = visibility,
-            )
+        val jsonMap =
+            buildMap<String, JsonElement> {
+                if (description != null) {
+                    put("description", JsonPrimitive(description))
+                }
+                if (visibility != null) {
+                    put("visibility", JsonPrimitive(visibility))
+                }
+                if (rules != null) {
+                    put(
+                        "rules",
+                        JsonArray(
+                            rules.map { rule ->
+                                JsonObject(
+                                    mapOf(
+                                        "title" to JsonPrimitive(rule.title),
+                                        "description" to (rule.description?.let(::JsonPrimitive) ?: JsonNull),
+                                    ),
+                                )
+                            },
+                        ),
+                    )
+                }
+            }
         val response =
             transport.patch(
                 path = "/communities/$name",
-                body = request.toJsonRequestBody(),
+                body = JsonObject(jsonMap).toString().toRequestBody(JSON_MEDIA_TYPE),
             )
         return response.parseJson()
+    }
+
+    /**
+     * Uploads or replaces the community icon (`POST /communities/{name}/icon`).
+     *
+     * Requires the same permission as editing the community. The server crops the image to
+     * a square WebP (up to 512 × 512).
+     *
+     * **Note**: The returned [CommunityIconResponse.iconUrl] may be relative to the API
+     * origin. For private communities, fetching it requires the API key — a plain `<img>`
+     * tag or unauthenticated download will not work.
+     */
+    public suspend fun uploadIcon(
+        name: String,
+        source: UploadSource,
+    ): CommunityIconResponse {
+        val multipartBody =
+            MultipartBody.Builder()
+                .setType(MultipartBody.FORM)
+                .addFormDataPart("file", source.filename, source.toRequestBody())
+                .build()
+        val response = transport.post("/communities/$name/icon", body = multipartBody)
+        return response.parseJson()
+    }
+
+    /**
+     * Convenience overload uploading a local [File] as the community icon.
+     */
+    public suspend fun uploadIcon(
+        name: String,
+        file: File,
+    ): CommunityIconResponse = uploadIcon(name, UploadSource.FromFile(file))
+
+    /**
+     * Convenience overload uploading in-memory bytes as the community icon.
+     */
+    public suspend fun uploadIcon(
+        name: String,
+        bytes: ByteArray,
+        filename: String = "icon.bin",
+    ): CommunityIconResponse = uploadIcon(name, UploadSource.FromBytes(bytes, filename))
+
+    /**
+     * Convenience overload uploading the community icon from a streaming [InputStream].
+     */
+    public suspend fun uploadIcon(
+        name: String,
+        stream: InputStream,
+        filename: String = "icon.bin",
+        byteLength: Long? = null,
+    ): CommunityIconResponse = uploadIcon(name, UploadSource.FromStream(stream, filename, byteLength))
+
+    /**
+     * Deletes the community icon (`DELETE /communities/{name}/icon`).
+     *
+     * Requires the same permission as editing the community. Idempotent: succeeds if already absent.
+     */
+    public suspend fun deleteIcon(name: String) {
+        transport.delete("/communities/$name/icon")
+    }
+
+    /**
+     * Uploads or replaces the community banner (`POST /communities/{name}/banner`).
+     *
+     * Requires the same permission as editing the community. The server crops the image to
+     * a 3:1 WebP (up to 1500 × 500).
+     *
+     * **Note**: The returned [CommunityBannerResponse.bannerUrl] may be relative to the API
+     * origin. For private communities, fetching it requires the API key — a plain `<img>`
+     * tag or unauthenticated download will not work.
+     */
+    public suspend fun uploadBanner(
+        name: String,
+        source: UploadSource,
+    ): CommunityBannerResponse {
+        val multipartBody =
+            MultipartBody.Builder()
+                .setType(MultipartBody.FORM)
+                .addFormDataPart("file", source.filename, source.toRequestBody())
+                .build()
+        val response = transport.post("/communities/$name/banner", body = multipartBody)
+        return response.parseJson()
+    }
+
+    /**
+     * Convenience overload uploading a local [File] as the community banner.
+     */
+    public suspend fun uploadBanner(
+        name: String,
+        file: File,
+    ): CommunityBannerResponse = uploadBanner(name, UploadSource.FromFile(file))
+
+    /**
+     * Convenience overload uploading in-memory bytes as the community banner.
+     */
+    public suspend fun uploadBanner(
+        name: String,
+        bytes: ByteArray,
+        filename: String = "banner.bin",
+    ): CommunityBannerResponse = uploadBanner(name, UploadSource.FromBytes(bytes, filename))
+
+    /**
+     * Convenience overload uploading the community banner from a streaming [InputStream].
+     */
+    public suspend fun uploadBanner(
+        name: String,
+        stream: InputStream,
+        filename: String = "banner.bin",
+        byteLength: Long? = null,
+    ): CommunityBannerResponse = uploadBanner(name, UploadSource.FromStream(stream, filename, byteLength))
+
+    /**
+     * Deletes the community banner (`DELETE /communities/{name}/banner`).
+     *
+     * Requires the same permission as editing the community. Idempotent: succeeds if already absent.
+     */
+    public suspend fun deleteBanner(name: String) {
+        transport.delete("/communities/$name/banner")
     }
 
     /**

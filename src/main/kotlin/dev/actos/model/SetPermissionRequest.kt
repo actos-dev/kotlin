@@ -27,7 +27,7 @@ import kotlinx.serialization.Contextual
  *
  * @param permission Dotted permission name, e.g. `\"content.delete\"`.
  * @param username 
- * @param community Community name for a community-scoped grant. Omitted or `null` means a global grant. Rejected with 400 until communities exist (COMMUNITY_PLAN.md phase 2).
+ * @param community Community name for a community-scoped grant. Omitted or `null` means a global grant.
  */
 @Serializable
 
@@ -40,7 +40,7 @@ public data class SetPermissionRequest (
     @SerialName(value = "username")
     val username: kotlin.String,
 
-    /* Community name for a community-scoped grant. Omitted or `null` means a global grant. Rejected with 400 until communities exist (COMMUNITY_PLAN.md phase 2). */
+    /* Community name for a community-scoped grant. Omitted or `null` means a global grant. */
     @SerialName(value = "community")
     val community: kotlin.String? = null
 

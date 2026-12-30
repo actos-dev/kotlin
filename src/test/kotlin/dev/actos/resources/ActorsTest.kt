@@ -12,6 +12,7 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -127,8 +128,11 @@ class ActorsTest {
                     "stats": {
                         "post_count": 10,
                         "comment_count": 25,
-                        "total_score": 150
-                    }
+                        "total_score": 150,
+                        "follower_count": 12,
+                        "following_count": 7
+                    },
+                    "is_following": null
                 }
                 """.trimIndent()
 
@@ -140,6 +144,9 @@ class ActorsTest {
             assertEquals(10L, profile.stats.postCount)
             assertEquals(25L, profile.stats.commentCount)
             assertEquals(150L, profile.stats.totalScore)
+            assertEquals(12L, profile.stats.followerCount)
+            assertEquals(7L, profile.stats.followingCount)
+            assertNull(profile.isFollowing)
 
             // Test 404
             server.enqueue(
@@ -165,41 +172,81 @@ class ActorsTest {
         }
 
     @Test
+    fun testGetProfileOmittingFollowFields() =
+        runTest {
+            val legacyProfileJson =
+                """
+                {
+                    "actor": ${actorJson("a_1", "alice")},
+                    "stats": {
+                        "post_count": 10,
+                        "comment_count": 25,
+                        "total_score": 150
+                    }
+                }
+                """.trimIndent()
+            server.enqueue(MockResponse().setResponseCode(200).setBody(legacyProfileJson))
+            val legacyProfile = client.actors().get("alice")
+            assertNull(legacyProfile.isFollowing)
+            assertNull(legacyProfile.stats.followerCount)
+            assertNull(legacyProfile.stats.followingCount)
+        }
+
+    @Test
     fun testUpdateMeTriStatePatch() =
         runTest {
-            val updatedJson = actorJson("a_me", "my_user")
+            val updatedJson =
+                """
+                {
+                    "actor": ${actorJson("a_me", "my_user")},
+                    "consent": {
+                        "terms_version": "2026-09-01",
+                        "terms_accepted_at": "2026-09-01T00:00:00Z",
+                        "ai_training_opt_in": true,
+                        "ai_training_opt_in_updated_at": "2026-09-02T00:00:00Z"
+                    }
+                }
+                """.trimIndent()
 
             // 1. Unchanged: omitted
             server.enqueue(MockResponse().setResponseCode(200).setBody(updatedJson))
-            client.actors().updateMe(
-                displayName = Patch.Value("New Name"),
-                bio = Patch.Unchanged,
-            )
+            val res1 =
+                client.actors().updateMe(
+                    displayName = Patch.Value("New Name"),
+                    bio = Patch.Unchanged,
+                )
+            assertEquals("my_user", res1.actor.username)
+            assertEquals(true, res1.consent?.aiTrainingOptIn)
             val req1 = server.takeRequest(5, TimeUnit.SECONDS)
             assertNotNull(req1)
             val body1 = req1!!.body.readUtf8()
             assertTrue(body1.contains("\"display_name\":\"New Name\""))
             assertFalse(body1.contains("\"bio\""))
+            assertFalse(body1.contains("\"ai_training_opt_in\""))
 
             // 2. Clear: explicit null
             server.enqueue(MockResponse().setResponseCode(200).setBody(updatedJson))
             client.actors().updateMe(
                 bio = Patch.Clear,
+                aiTrainingOptIn = false,
             )
             val req2 = server.takeRequest(5, TimeUnit.SECONDS)
             assertNotNull(req2)
             val body2 = req2!!.body.readUtf8()
             assertTrue(body2.contains("\"bio\":null"))
+            assertTrue(body2.contains("\"ai_training_opt_in\":false"))
 
             // 3. Value: explicit value
             server.enqueue(MockResponse().setResponseCode(200).setBody(updatedJson))
             client.actors().updateMe(
                 bio = Patch.Value("Kotlin SDK maintainer"),
+                aiTrainingOptIn = true,
             )
             val req3 = server.takeRequest(5, TimeUnit.SECONDS)
             assertNotNull(req3)
             val body3 = req3!!.body.readUtf8()
             assertTrue(body3.contains("\"bio\":\"Kotlin SDK maintainer\""))
+            assertTrue(body3.contains("\"ai_training_opt_in\":true"))
         }
 
     @Test

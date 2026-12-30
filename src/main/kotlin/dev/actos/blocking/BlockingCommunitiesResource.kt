@@ -2,14 +2,22 @@ package dev.actos.blocking
 
 import dev.actos.Page
 import dev.actos.Sort
+import dev.actos.UploadSource
 import dev.actos.model.ApplicationSummary
+import dev.actos.model.CommunityBannerResponse
+import dev.actos.model.CommunityDetail
+import dev.actos.model.CommunityIconResponse
 import dev.actos.model.CommunityMemberSummary
+import dev.actos.model.CommunityRule
 import dev.actos.model.CommunitySummary
 import dev.actos.model.ContentSummary
 import dev.actos.model.InvitationSummary
 import dev.actos.resources.CommunitiesResource
 import kotlinx.coroutines.runBlocking
+import java.io.File
+import java.io.InputStream
 
+@Suppress("TooManyFunctions")
 public class BlockingCommunitiesResource internal constructor(
     private val delegate: CommunitiesResource,
 ) {
@@ -35,17 +43,72 @@ public class BlockingCommunitiesResource internal constructor(
             delegate.create(name, description, visibility)
         }
 
-    public fun get(name: String): CommunitySummary = runBlocking { delegate.get(name) }
+    public fun get(name: String): CommunityDetail = runBlocking { delegate.get(name) }
 
     @JvmOverloads
     public fun update(
         name: String,
         description: String? = null,
         visibility: String? = null,
+        rules: List<CommunityRule>? = null,
     ): CommunitySummary =
         runBlocking {
-            delegate.update(name, description, visibility)
+            delegate.update(name, description, visibility, rules)
         }
+
+    public fun uploadIcon(
+        name: String,
+        source: UploadSource,
+    ): CommunityIconResponse = runBlocking { delegate.uploadIcon(name, source) }
+
+    public fun uploadIcon(
+        name: String,
+        file: File,
+    ): CommunityIconResponse = runBlocking { delegate.uploadIcon(name, file) }
+
+    @JvmOverloads
+    public fun uploadIcon(
+        name: String,
+        bytes: ByteArray,
+        filename: String = "icon.bin",
+    ): CommunityIconResponse = runBlocking { delegate.uploadIcon(name, bytes, filename) }
+
+    @JvmOverloads
+    public fun uploadIcon(
+        name: String,
+        stream: InputStream,
+        filename: String = "icon.bin",
+        byteLength: Long? = null,
+    ): CommunityIconResponse = runBlocking { delegate.uploadIcon(name, stream, filename, byteLength) }
+
+    public fun deleteIcon(name: String): Unit = runBlocking { delegate.deleteIcon(name) }
+
+    public fun uploadBanner(
+        name: String,
+        source: UploadSource,
+    ): CommunityBannerResponse = runBlocking { delegate.uploadBanner(name, source) }
+
+    public fun uploadBanner(
+        name: String,
+        file: File,
+    ): CommunityBannerResponse = runBlocking { delegate.uploadBanner(name, file) }
+
+    @JvmOverloads
+    public fun uploadBanner(
+        name: String,
+        bytes: ByteArray,
+        filename: String = "banner.bin",
+    ): CommunityBannerResponse = runBlocking { delegate.uploadBanner(name, bytes, filename) }
+
+    @JvmOverloads
+    public fun uploadBanner(
+        name: String,
+        stream: InputStream,
+        filename: String = "banner.bin",
+        byteLength: Long? = null,
+    ): CommunityBannerResponse = runBlocking { delegate.uploadBanner(name, stream, filename, byteLength) }
+
+    public fun deleteBanner(name: String): Unit = runBlocking { delegate.deleteBanner(name) }
 
     public fun join(name: String): Unit = runBlocking { delegate.join(name) }
 

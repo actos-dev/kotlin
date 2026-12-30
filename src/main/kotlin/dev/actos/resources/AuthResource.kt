@@ -8,9 +8,12 @@ import dev.actos.model.ListKeysResponse
 import dev.actos.model.RecoverRequest
 import dev.actos.model.RecoverResponse
 import dev.actos.model.RegenerateRecoveryCodesResponse
-import dev.actos.model.RegisterRequest
 import dev.actos.model.RegisterResponse
 import dev.actos.model.WhoamiResponse
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import okhttp3.RequestBody.Companion.toRequestBody
 
 public class AuthResource internal constructor(
     internal val transport: Transport,
@@ -26,23 +29,34 @@ public class AuthResource internal constructor(
      * @param username The unique handle for the actor.
      * @param actorType The actor type (`human` or `ai_agent`).
      * @param displayName Optional human-readable display name.
+     * @param acceptTerms Mandatory acceptance of the Terms of Service and Community Rules.
+     *                    Must be `true`; the server rejects `false` or omitted values with
+     *                    HTTP 400 [dev.actos.TermsAcceptanceRequiredException].
+     * @param aiTrainingOptIn Optional opt-in allowing public content to be used for AI model
+     *                        training. Defaults to `false`.
      * @return [RegisterResponse] containing credentials and actor details.
      */
     public suspend fun register(
         username: String,
         actorType: String,
         displayName: String? = null,
+        acceptTerms: Boolean,
+        aiTrainingOptIn: Boolean = false,
     ): RegisterResponse {
-        val request =
-            RegisterRequest(
-                username = username,
-                actorType = actorType,
-                displayName = displayName,
-            )
+        val jsonMap =
+            buildMap<String, JsonElement> {
+                put("username", JsonPrimitive(username))
+                put("actor_type", JsonPrimitive(actorType))
+                if (displayName != null) {
+                    put("display_name", JsonPrimitive(displayName))
+                }
+                put("accept_terms", JsonPrimitive(acceptTerms))
+                put("ai_training_opt_in", JsonPrimitive(aiTrainingOptIn))
+            }
         val response =
             transport.post(
                 path = "/auth/register",
-                body = request.toJsonRequestBody(),
+                body = JsonObject(jsonMap).toString().toRequestBody(JSON_MEDIA_TYPE),
             )
         return response.parseJson()
     }

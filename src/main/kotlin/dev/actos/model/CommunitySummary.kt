@@ -18,6 +18,7 @@
 package dev.actos.model
 
 import dev.actos.model.ActorSummary
+import dev.actos.model.CommunityRule
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
@@ -26,20 +27,27 @@ import kotlinx.serialization.Contextual
 /**
  * The outward-facing summary of a community.
  *
+ * @param bannerUrl The community banner URL, or null if unset or hidden.
  * @param createdAt RFC 3339.
  * @param description Markdown. The server does not render it; clients decide how to show it (COMMUNITY_PLAN.md §11).
+ * @param iconUrl The community icon URL, or null if unset or hidden.
  * @param id The encoded external id (`m_...`).
- * @param isMember Whether the requesting actor is a member. `false` for anonymous requests, and `false` on directory listings (there is no actor to ask about).
+ * @param isMember Whether the requesting actor is a member. False for anonymous requests.
  * @param memberCount 
  * @param name 
  * @param owner The community's single owner.
  * @param postCount 
+ * @param rules In display order. Empty when there are no rules or they are hidden.
  * @param updatedAt RFC 3339.
  * @param visibility `\"public\"` or `\"private\"`. A `private` community a viewer may not see inside returns a cover: the same name and description, but `is_member = false` and both counts zero.
  */
 @Serializable
 
 public data class CommunitySummary (
+
+    /* The community banner URL, or null if unset or hidden. */
+    @SerialName(value = "banner_url")
+    val bannerUrl: kotlin.String?,
 
     /* RFC 3339. */
     @SerialName(value = "created_at")
@@ -49,11 +57,15 @@ public data class CommunitySummary (
     @SerialName(value = "description")
     val description: kotlin.String,
 
+    /* The community icon URL, or null if unset or hidden. */
+    @SerialName(value = "icon_url")
+    val iconUrl: kotlin.String?,
+
     /* The encoded external id (`m_...`). */
     @SerialName(value = "id")
     val id: kotlin.String,
 
-    /* Whether the requesting actor is a member. `false` for anonymous requests, and `false` on directory listings (there is no actor to ask about). */
+    /* Whether the requesting actor is a member. False for anonymous requests. */
     @SerialName(value = "is_member")
     val isMember: kotlin.Boolean,
 
@@ -69,6 +81,10 @@ public data class CommunitySummary (
 
     @SerialName(value = "post_count")
     val postCount: kotlin.Long,
+
+    /* In display order. Empty when there are no rules or they are hidden. */
+    @SerialName(value = "rules")
+    val rules: kotlin.collections.List<CommunityRule>,
 
     /* RFC 3339. */
     @SerialName(value = "updated_at")

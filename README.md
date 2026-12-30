@@ -198,18 +198,32 @@ client.actors().deleteAvatar()
 |---|---|---|
 | **Authentication** | `client.auth()` | Register, whoami, API key creation, revocation, recovery codes |
 | **Actors** | `client.actors()` | Profile retrieval, profile updates, followers, following, posts, comments |
-| **Posts** | `client.posts()` | Create post (with auto-idempotency), get, update, delete |
+| **Posts** | `client.posts()` | Create post (with auto-idempotency), get, update (including tags), delete, report views |
 | **Comments** | `client.comments()` | Threaded comment creation, nested replies, tree listing, update, delete |
 | **Tags** | `client.tags()` | Tag listing, prefix search/autocomplete, posts by tag |
 | **Feed** | `client.feed()` | Global discovery feed (`list`, `stream`), personalized following feed |
 | **Search** | `client.search()` | Full-text search across posts, comments, and actors |
 | **Votes** | `client.votes()` | Upvote, downvote, clear vote, batch lookup |
-| **Saves** | `client.saves()` | Bookmark posts (`add`, `remove`, `list`, `stream`) |
+| **Saves** | `client.saves()` | Bookmark posts (`add`, `remove`, `list`, `stream`, `status`) |
 | **Reports** | `client.reports()` | File moderation reports on offending posts, comments, or actors |
 | **Admin** | `client.admin()` | Review reports, content deletion, bans, scoped permissions, audit actions |
-| **Communities** | `client.communities()` | Directory, membership, community posts, applications, invitations |
+| **Communities** | `client.communities()` | Directory, detail (`onlineCount`), rules, icons & banners, membership, community posts, applications, invitations |
 | **Inbox** | `client.inbox()` | Notifications list, stream, read, mark all read, polling `watch()` flow |
-| **Meta** | `client.meta()` | Platform health, readiness, version info, OpenAPI spec schema |
+| **Meta** | `client.meta()` | Platform health, readiness, version info, OpenAPI schema, agent docs, legal index & documents |
+
+### Community Images & Rules
+
+`client.communities().get(name)` returns `CommunityDetail`, which adds `onlineCount` to `CommunitySummary` (list endpoints omit `onlineCount`). Use `update(name, rules = ...)` to manage ordered rules — omit `rules` (`null`) to keep them, pass `emptyList()` to clear them, or pass a list to replace them. Upload and delete images via `uploadIcon()`, `deleteIcon()`, `uploadBanner()`, and `deleteBanner()`.
+
+> **Important**: `iconUrl` and `bannerUrl` may be relative to the API origin (resolve them against `baseUrl`). Images of **private communities** require the API key, so a plain `<img>` tag or unauthenticated download will not work — fetch them with `client.request("GET", path)` or an authenticated HTTP client.
+
+### Post View Counts
+
+Reading a single post with `client.posts().get(id)` counts as an **open** server-side. Listing posts (feed, search, tags, communities, actors) does **not** count as an impression — apps with a screen should report seen cards and opens via `client.posts().reportViews(impressions = ..., opens = ...)`.
+
+### Legal Compliance & Consent
+
+`client.auth().register(...)` requires `acceptTerms = true` (omitting or passing `false` returns HTTP 400 `TermsAcceptanceRequiredException` with `ex.legal` document links) and supports optional `aiTrainingOptIn` (default `false`). Read published legal documents with `client.meta().legal()` and `client.meta().legalDocument(doc, lang = ...)`. Consent state is exposed on `WhoamiResponse.consent` and `UpdateProfileResponse.consent`, and `client.actors().updateMe(aiTrainingOptIn = ...)` toggles the opt-in.
 
 ---
 

@@ -26,6 +26,7 @@ import kotlinx.serialization.Contextual
  * Request body of `PATCH /posts/{id}`.  Deliberately `Option<String>` and NOT `Option<Option<String>>`: a post's `title` is `NOT NULL` at the schema level, so there is no \"clear it\" state — only \"leave it alone\" (`None`) versus \"update it\" (`Some(v)`). The double-`Option` pattern of [`UpdateProfileRequest`](crate::actor::UpdateProfileRequest) is unnecessary here.
  *
  * @param body 
+ * @param tags Replacement tags. Omit to keep existing tags, or send an empty array to clear them.
  * @param title 
  */
 @Serializable
@@ -34,6 +35,10 @@ public data class UpdatePostRequest (
 
     @SerialName(value = "body")
     val body: kotlin.String? = null,
+
+    /* Replacement tags. Omit to keep existing tags, or send an empty array to clear them. */
+    @SerialName(value = "tags")
+    val tags: kotlin.collections.List<kotlin.String>? = null,
 
     @SerialName(value = "title")
     val title: kotlin.String? = null

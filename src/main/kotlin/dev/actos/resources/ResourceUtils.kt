@@ -5,6 +5,7 @@ import dev.actos.UploadSource
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
@@ -41,6 +42,20 @@ internal fun buildContentMultipartBody(
     return builder.build()
 }
 
+private fun normalizeCommunityDefaults(map: MutableMap<String, JsonElement>) {
+    val isCommunity =
+        map.containsKey("id") &&
+            map.containsKey("member_count") &&
+            map.containsKey("post_count") &&
+            map.containsKey("visibility")
+    if (isCommunity) {
+        map.putIfAbsent("icon_url", JsonNull)
+        map.putIfAbsent("banner_url", JsonNull)
+        map.putIfAbsent("rules", JsonArray(emptyList()))
+        map.putIfAbsent("online_count", JsonNull)
+    }
+}
+
 internal fun normalizeSparseContent(element: JsonElement): JsonElement =
     when (element) {
         is JsonObject -> {
@@ -73,6 +88,7 @@ internal fun normalizeSparseContent(element: JsonElement): JsonElement =
                 map.putIfAbsent("tags", JsonArray(emptyList()))
                 map.putIfAbsent("upvotes", JsonPrimitive(0))
             }
+            normalizeCommunityDefaults(map)
             // Recursively normalize any child arrays or objects
             for ((k, v) in element) {
                 if (v is JsonArray || v is JsonObject) {

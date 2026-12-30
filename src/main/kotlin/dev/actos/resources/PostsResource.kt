@@ -3,7 +3,6 @@ package dev.actos.resources
 import dev.actos.Transport
 import dev.actos.UploadSource
 import dev.actos.model.ContentSummary
-import dev.actos.model.UpdatePostRequest
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -88,6 +87,12 @@ public class PostsResource internal constructor(
      * (to prevent a 25x response size expansion).
      * If `bodyFormat == "plain"`, markdown is not rendered, only HTML-escaped.
      *
+     * **VIEW COUNTING NOTE**:
+     * Reading a single post with [get] counts as an **open** server-side (counted once per viewer
+     * in 24 hours; authors do not count on their own posts). Listing posts via feed, search, tag,
+     * community, or actor endpoints does **not** count as an impression — interactive clients
+     * should report impressions explicitly with [reportViews].
+     *
      * @param id The post ID (e.g. `c_7fGh2Kd`).
      * @param fields Optional list of field names for sparse fieldset filtering.
      * @return [ContentSummary] of the requested post.
@@ -107,31 +112,81 @@ public class PostsResource internal constructor(
     }
 
     /**
-     * Updates an existing post's title or body.
+     * Updates an existing post's title, body, or tags.
      *
      * Requires authentication (`[A]`) and author permissions.
+     *
+     * Tag replacement distinguishes omitted from empty:
+     * - `tags = null` (default): omitted from the request payload; existing tags are kept.
+     * - `tags = emptyList()`: sends `"tags": []`; clears all tags on the post.
+     * - `tags = listOf(...)`: replaces all tags with the supplied list.
      *
      * @param id The ID of the post to update.
      * @param title Optional new title.
      * @param body Optional new body content.
+     * @param tags Optional replacement tags; `null` leaves existing tags unchanged,
+     *             an empty list clears them.
      * @return [ContentSummary] of the updated post.
      */
     public suspend fun update(
         id: String,
         title: String? = null,
         body: String? = null,
+        tags: List<String>? = null,
     ): ContentSummary {
-        val request =
-            UpdatePostRequest(
-                title = title,
-                body = body,
-            )
+        val jsonMap =
+            buildMap<String, JsonElement> {
+                if (title != null) {
+                    put("title", JsonPrimitive(title))
+                }
+                if (body != null) {
+                    put("body", JsonPrimitive(body))
+                }
+                if (tags != null) {
+                    put("tags", JsonArray(tags.map { JsonPrimitive(it) }))
+                }
+            }
         val response =
             transport.patch(
                 path = "/posts/$id",
-                body = request.toJsonRequestBody(),
+                body = JsonObject(jsonMap).toString().toRequestBody(JSON_MEDIA_TYPE),
             )
         return response.parseJson()
+    }
+
+    /**
+     * Reports post impressions and opens for clients with a screen (`POST /views`).
+     *
+     * Reading a single post via [get] already counts as an open, whereas listing posts does not
+     * count as an impression. Report an **impression** when at least half of a post's card was
+     * visible for one second, and an **open** when the post itself was shown.
+     *
+     * Authentication is optional. Each viewer counts once per post and metric in 24 hours, and
+     * authors never count on their own posts. Each list accepts at most 100 post IDs.
+     *
+     * The `User-Agent` header already sent by this SDK identifies the client type.
+     *
+     * @param impressions External post IDs (`c_...`) whose card was seen.
+     * @param opens External post IDs (`c_...`) that were opened.
+     */
+    public suspend fun reportViews(
+        impressions: List<String> = emptyList(),
+        opens: List<String> = emptyList(),
+    ) {
+        val jsonMap =
+            buildMap<String, JsonElement> {
+                if (impressions.isNotEmpty()) {
+                    put("impressions", JsonArray(impressions.map { JsonPrimitive(it) }))
+                }
+                if (opens.isNotEmpty()) {
+                    put("opens", JsonArray(opens.map { JsonPrimitive(it) }))
+                }
+            }
+        transport.post(
+            path = "/views",
+            body = JsonObject(jsonMap).toString().toRequestBody(JSON_MEDIA_TYPE),
+            idempotencyKey = null,
+        )
     }
 
     /**
