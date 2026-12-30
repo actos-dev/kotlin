@@ -26,6 +26,9 @@ jobs:
       - name: Check generated models drift
         run: ./gradlew checkGeneratedModels
 
+      - name: Check OpenAPI endpoint coverage
+        run: python3 scripts/check_endpoint_coverage.py
+
       - name: Check zero Android imports
         run: ./gradlew checkNoAndroidImports
 

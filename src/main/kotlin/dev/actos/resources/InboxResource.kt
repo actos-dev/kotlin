@@ -93,7 +93,7 @@ public class InboxResource internal constructor(
      * @return Updated [NotificationSummary] with `readAt` populated.
      */
     public suspend fun read(notificationId: String): NotificationSummary {
-        val response = transport.post("/me/inbox/$notificationId/read")
+        val response = transport.patch("/me/inbox/$notificationId/read")
         return response.parseJson()
     }
 
