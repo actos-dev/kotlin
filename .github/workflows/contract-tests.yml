@@ -1,0 +1,91 @@
+name: Contract Tests
+
+on:
+  schedule:
+    # Weekly on Mondays at 04:00 UTC.
+    - cron: '0 4 * * 1'
+  release:
+    types: [prereleased, created]
+  workflow_dispatch:
+    inputs:
+      backend_image_tag:
+        description: "Backend container image tag on ghcr.io/actos-dev/backend (e.g. latest or sha-abc1234)."
+        required: false
+        default: "latest"
+        type: string
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  contract-test:
+    runs-on: ubuntu-latest
+    env:
+      COMPOSE_FILE: .github/contract-test/docker-compose.yml
+      ACTOS_BACKEND_IMAGE: ghcr.io/actos-dev/backend:${{ inputs.backend_image_tag || 'latest' }}
+      ACTOS_BASE_URL: http://127.0.0.1:3100
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Start backend services and API
+        run: |
+          docker compose up -d --wait postgres redis presence minio
+
+          docker compose up -d minio_init
+          init_exit=$(docker wait actos_ci_minio_init)
+          if [ "$init_exit" != "0" ]; then
+            echo "minio_init exited with $init_exit"
+            docker logs actos_ci_minio_init
+            exit 1
+          fi
+
+          docker compose up -d migrate
+          migrate_exit=$(docker wait actos_ci_migrate)
+          if [ "$migrate_exit" != "0" ]; then
+            echo "migrate exited with $migrate_exit"
+            docker logs actos_ci_migrate
+            exit 1
+          fi
+
+          docker compose up -d api
+
+          for i in $(seq 1 30); do
+            if curl -fsS --max-time 5 "${ACTOS_BASE_URL}/health/ready" >/dev/null; then
+              echo "Backend is ready."
+              exit 0
+            fi
+            echo "Waiting for backend readiness ($i/30)..."
+            sleep 2
+          done
+          echo "Backend did not become ready within 60 seconds."
+          exit 1
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run contract tests
+        run: ./gradlew contractTest
+
+      - name: Dump backend logs on failure
+        if: failure()
+        run: docker compose logs --tail=150
+
+      - name: Tear down backend stack
+        if: always()
+        run: docker compose down -v

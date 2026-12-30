@@ -135,7 +135,7 @@ class InboxTest {
 
             val rec = server.takeRequest(5, TimeUnit.SECONDS)
             assertNotNull(rec)
-            assertEquals("POST", rec!!.method)
+            assertEquals("PATCH", rec!!.method)
             assertEquals("/me/inbox/n_10/read", rec.path)
         }
 

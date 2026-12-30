@@ -1,0 +1,117 @@
+name: contract-test
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: actos
+      POSTGRES_PASSWORD: actos_ci_password
+      POSTGRES_DB: actos
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U actos -d actos"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+  redis:
+    image: redis:8-alpine
+    ports:
+      - "127.0.0.1:3102:6379"
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "noeviction"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  presence:
+    image: redis:8-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "noeviction"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  minio:
+    image: ghcr.io/netvark/minio@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e
+    environment:
+      MINIO_ROOT_USER: actos_minio
+      MINIO_ROOT_PASSWORD: actos_minio_ci_password
+    command: server /data --console-address ":9001"
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+  minio_init:
+    image: ghcr.io/netvark/mc@sha256:a7fe349ef4bd8521fb8497f55c6042871b2ae640607cf99d9bede5e9bdf11727
+    container_name: actos_ci_minio_init
+    restart: "no"
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set actos http://minio:9000 actos_minio actos_minio_ci_password &&
+      mc mb --ignore-existing actos/actos-media &&
+      mc anonymous set download actos/actos-media &&
+      mc mb --ignore-existing actos/actos-media-community-profile &&
+      mc anonymous set none actos/actos-media-community-profile &&
+      echo 'minio buckets ready'
+      "
+
+  migrate:
+    image: ${ACTOS_BACKEND_IMAGE:-ghcr.io/actos-dev/backend:latest}
+    container_name: actos_ci_migrate
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://actos:actos_ci_password@postgres:5432/actos
+      RUST_LOG: info
+    entrypoint: ["/usr/local/bin/actos-migrate"]
+
+  api:
+    image: ${ACTOS_BACKEND_IMAGE:-ghcr.io/actos-dev/backend:latest}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      presence:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:3100:3100"
+    environment:
+      APP_HOST: 0.0.0.0
+      APP_PORT: 3100
+      DATABASE_URL: postgres://actos:actos_ci_password@postgres:5432/actos
+      DATABASE_MAX_CONNECTIONS: 10
+      REDIS_URL: redis://redis:6379
+      COMMUNITY_PRESENCE_REDIS_URL: redis://presence:6379
+      API_PUBLIC_BASE_URL: http://127.0.0.1:3100
+      S3_ENDPOINT: http://minio:9000
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY: actos_minio
+      S3_SECRET_KEY: actos_minio_ci_password
+      MINIO_BUCKET: actos-media
+      S3_PUBLIC_BASE_URL: http://127.0.0.1:3103/actos-media
+      ID_OBFUSCATION_KEY: "0000000000000000000000000000000000000000000000000000000000000001"
+      CURSOR_SIGNING_KEY: "0000000000000000000000000000000000000000000000000000000000000002"
+      TRUSTED_PROXY_HOPS: 0
+      RUST_LOG: info
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3100/health/ready >/dev/null 2>&1 || curl -fsS http://127.0.0.1:3100/health/ready >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
