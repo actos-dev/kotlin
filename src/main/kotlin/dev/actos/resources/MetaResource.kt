@@ -4,6 +4,7 @@ import dev.actos.ActosVersion
 import dev.actos.Transport
 import dev.actos.model.LegalDocumentResponse
 import dev.actos.model.LegalIndexResponse
+import dev.actos.model.LimitsResponse
 import kotlinx.serialization.json.JsonElement
 import okhttp3.Headers
 
@@ -108,6 +109,18 @@ public class MetaResource internal constructor(
     ): LegalDocumentResponse {
         val queryParams = mapOf("lang" to lang)
         val response = transport.get("/legal/$doc", queryParams = queryParams)
+        return response.parseJson()
+    }
+
+    /**
+     * Retrieves active validation and upload limits published by the server (`GET /limits`).
+     *
+     * Public, cacheable source of truth for text lengths, tag rules, community limits, image
+     * counts, max bytes per image, and accepted MIME types. Exempt from authentication and
+     * rate limits.
+     */
+    public suspend fun limits(): LimitsResponse {
+        val response = transport.get("/limits")
         return response.parseJson()
     }
 }

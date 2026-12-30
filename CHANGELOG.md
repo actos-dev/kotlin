@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Editing post and comment attachments**: `posts().update()` and `comments().update()` now accept optional `removeAttachmentIds: List<String>?` and `files: List<UploadSource>` (coroutine & blocking APIs). `comments().update()` now makes `body` optional (`String? = null`). When `files` is non-empty the request is sent as `multipart/form-data` with a required `payload` JSON part (`{}` when only adding images) plus repeated `files` parts; otherwise it sends `application/json`.
+- **Actor profile banners**: added `ActorSummary.bannerUrl`, `BannerResponse`, `actors().uploadBanner(...)` (`File`, `ByteArray`, `InputStream`, `UploadSource`), and `actors().deleteBanner()` on both coroutine and blocking APIs (`POST`/`DELETE /actors/me/banner`).
+- **Validation & upload limits (`GET /limits`)**: added `meta().limits()` returning `LimitsResponse` (`tags`, `content`, `profile`, `community`, `media` sub-limits) on both coroutine and blocking APIs.
+- **Cross-post preview details**: regenerated `CrossPostPreviewSummary` with nullable `body`, `bodyFormat`, and `attachments`.
+- **Structured RFC 9457 field errors**: regenerated `ProblemDetails.errors` / `FieldError` and exposed `errors: List<FieldError>` on `ActosApiException`, `ValidationException`, `TermsAcceptanceRequiredException`, and `ConflictException`.
 - **Community icons, banners, rules, and online count**: `CommunitySummary` gained `iconUrl`, `bannerUrl`, and `rules` (`List<CommunityRule>`); `communities().get()` now returns `CommunityDetail` with nullable `onlineCount`. Added `uploadIcon()`, `deleteIcon()`, `uploadBanner()`, and `deleteBanner()` (on both `CommunitiesResource` and `BlockingCommunitiesResource`), plus optional `rules` replacement/clearing on `communities().update()` (`null` keeps, `emptyList()` clears). Note that image URLs may be origin-relative and private community images require the API key.
 - **Legal compliance & consent**: added `meta().legal()` (`GET /legal`), `meta().legalDocument(doc, lang)` (`GET /legal/{doc}`), `meta().agentDocs()` (`GET /docs/agent`), `TermsAcceptanceRequiredException` (`TERMS_ACCEPTANCE_REQUIRED` with `legal` links on `ActosApiException`), `ConsentSummary` on `WhoamiResponse` and `UpdateProfileResponse`, and optional `aiTrainingOptIn` on `actors().updateMe()`.
 - **Post view counts**: `ContentSummary` gained optional `impressionCount` and `openCount`; added `posts().reportViews(impressions, opens)` (`POST /views`) on both coroutine and blocking APIs.
@@ -20,7 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`auth().register()`** now requires `acceptTerms: Boolean` and accepts optional `aiTrainingOptIn: Boolean = false` (coroutine and blocking APIs).
 - **`actors().updateMe()`** now returns `UpdateProfileResponse` (containing `actor` and `consent`) instead of `ActorSummary`.
 - **`Errors.kt`** now maps `TERMS_ACCEPTANCE_REQUIRED` to `TermsAcceptanceRequiredException` (subclass of `ValidationException`) and `INVALID_RECOVERY_CODE` to `AuthenticationException`.
-- **`gradle/openapi.gradle.kts`** now defaults to `gradle/openapi.json` (overridable via `-PopenapiSpec=<path>`) and flattens OpenAPI 3.1 `allOf` schemas so `CommunityDetail.iconUrl` and `bannerUrl` remain nullable.
+- **`gradle/openapi.gradle.kts`** now defaults to `gradle/openapi.json` (overridable via `-PopenapiSpec=<path>`), flattens OpenAPI 3.1 `allOf` schemas so `CommunityDetail.iconUrl` and `bannerUrl` remain nullable, and deduplicates repeated `operationId`s in the normalized spec (workaround for upstream duplicate `upload_banner` / `delete_banner` operationIds on actor vs. community banner endpoints).
 
 ---
 

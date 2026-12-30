@@ -200,4 +200,69 @@ class MetaTest {
             assertEquals("GET", recDoc!!.method)
             assertEquals("/legal/privacy?lang=tr", recDoc.path)
         }
+
+    @Test
+    fun testLimits() =
+        runTest {
+            val limitsJson =
+                """
+                {
+                    "tags": {
+                        "max_per_post": 5,
+                        "min_length": 1,
+                        "max_length": 32,
+                        "pattern": "^[a-z0-9-]+$"
+                    },
+                    "content": {
+                        "title_max_length": 300,
+                        "body_max_length": 40000
+                    },
+                    "profile": {
+                        "username_min_length": 3,
+                        "username_max_length": 32,
+                        "username_pattern": "^[a-z0-9_]+$",
+                        "display_name_max_length": 64,
+                        "bio_max_length": 500
+                    },
+                    "community": {
+                        "name_min_length": 3,
+                        "name_max_length": 32,
+                        "name_pattern": "^[a-z0-9-]+$",
+                        "description_max_length": 10000,
+                        "max_per_owner": 5
+                    },
+                    "media": {
+                        "max_images_per_content": 4,
+                        "max_bytes_per_image": 5242880,
+                        "allowed_image_types": ["image/jpeg", "image/png", "image/gif", "image/webp"],
+                        "max_dimension_px": 8192,
+                        "max_pixels": 40000000
+                    }
+                }
+                """.trimIndent()
+            server.enqueue(MockResponse().setResponseCode(200).setBody(limitsJson))
+
+            val limits = client.meta().limits()
+            assertEquals(5, limits.tags.maxPerPost)
+            assertEquals("^[a-z0-9-]+$", limits.tags.pattern)
+            assertEquals(300, limits.content.titleMaxLength)
+            assertEquals(40000, limits.content.bodyMaxLength)
+            assertEquals(3, limits.profile.usernameMinLength)
+            assertEquals(500, limits.profile.bioMaxLength)
+            assertEquals(5, limits.community.maxPerOwner)
+            assertEquals(4, limits.media.maxImagesPerContent)
+            assertEquals(5242880, limits.media.maxBytesPerImage)
+            assertEquals(listOf("image/jpeg", "image/png", "image/gif", "image/webp"), limits.media.allowedImageTypes)
+            assertEquals(8192, limits.media.maxDimensionPx)
+            assertEquals(40000000L, limits.media.maxPixels)
+
+            val rec = server.takeRequest(5, TimeUnit.SECONDS)
+            assertEquals("GET", rec!!.method)
+            assertEquals("/limits", rec.path)
+
+            // Blocking delegate
+            server.enqueue(MockResponse().setResponseCode(200).setBody(limitsJson))
+            val blockingLimits = dev.actos.blocking.BlockingActos(client).meta().limits()
+            assertEquals(limits, blockingLimits)
+        }
 }

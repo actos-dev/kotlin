@@ -112,7 +112,7 @@ public class PostsResource internal constructor(
     }
 
     /**
-     * Updates an existing post's title, body, or tags.
+     * Updates an existing post's title, body, tags, or attachments.
      *
      * Requires authentication (`[A]`) and author permissions.
      *
@@ -121,11 +121,20 @@ public class PostsResource internal constructor(
      * - `tags = emptyList()`: sends `"tags": []`; clears all tags on the post.
      * - `tags = listOf(...)`: replaces all tags with the supplied list.
      *
+     * Attachment editing:
+     * - `removeAttachmentIds`: external IDs (`f_...`) to remove from the post. Omit (`null`) or pass
+     *   an empty list to keep all existing images.
+     * - `files`: images to append after any removals (max 4 total after the edit). When empty, the
+     *   request is sent as `application/json`; when non-empty, it is sent as `multipart/form-data`
+     *   with a required `payload` JSON part (`{}` when only adding images) plus repeated `files` parts.
+     *
      * @param id The ID of the post to update.
      * @param title Optional new title.
      * @param body Optional new body content.
      * @param tags Optional replacement tags; `null` leaves existing tags unchanged,
      *             an empty list clears them.
+     * @param removeAttachmentIds Optional external attachment IDs (`f_...`) to remove.
+     * @param files Optional images to append (up to 4 total after the edit).
      * @return [ContentSummary] of the updated post.
      */
     public suspend fun update(
@@ -133,6 +142,8 @@ public class PostsResource internal constructor(
         title: String? = null,
         body: String? = null,
         tags: List<String>? = null,
+        removeAttachmentIds: List<String>? = null,
+        files: List<UploadSource> = emptyList(),
     ): ContentSummary {
         val jsonMap =
             buildMap<String, JsonElement> {
@@ -145,11 +156,21 @@ public class PostsResource internal constructor(
                 if (tags != null) {
                     put("tags", JsonArray(tags.map { JsonPrimitive(it) }))
                 }
+                if (!removeAttachmentIds.isNullOrEmpty()) {
+                    put("remove_attachment_ids", JsonArray(removeAttachmentIds.map { JsonPrimitive(it) }))
+                }
+            }
+        val payloadJson = JsonObject(jsonMap).toString()
+        val requestBody =
+            if (files.isEmpty()) {
+                payloadJson.toRequestBody(JSON_MEDIA_TYPE)
+            } else {
+                buildContentMultipartBody(payloadJson, files)
             }
         val response =
             transport.patch(
                 path = "/posts/$id",
-                body = JsonObject(jsonMap).toString().toRequestBody(JSON_MEDIA_TYPE),
+                body = requestBody,
             )
         return response.parseJson()
     }

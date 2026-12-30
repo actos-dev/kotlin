@@ -6,6 +6,7 @@ import dev.actos.model.BanSummary
 import dev.actos.model.ContentSummary
 import dev.actos.model.LegalDocumentResponse
 import dev.actos.model.LegalIndexResponse
+import dev.actos.model.LimitsResponse
 import dev.actos.model.MarkAllReadResponse
 import dev.actos.model.NotificationSummary
 import dev.actos.model.ReportSummary
@@ -266,4 +267,6 @@ public class BlockingMetaResource internal constructor(
         doc: String,
         lang: String? = null,
     ): LegalDocumentResponse = runBlocking { delegate.legalDocument(doc, lang) }
+
+    public fun limits(): LimitsResponse = runBlocking { delegate.limits() }
 }

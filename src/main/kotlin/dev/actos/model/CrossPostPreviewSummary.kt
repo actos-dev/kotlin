@@ -19,16 +19,20 @@ package dev.actos.model
 
 import dev.actos.model.ActorSummary
 import dev.actos.model.CommunityRefSummary
+import dev.actos.model.UploadResponse
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * The source a cross-post points at, resolved for the requesting reader.  **This is a reference resolved at read time, never a stored copy** (COMMUNITY_PLAN.md §8): the cross-post row keeps only the source's id, so an edit, a delete, or a move behind a private door all take effect immediately. The five fields here are everything the card needs.  ## `None` in [`ContentSummary::cross_post`] is the tombstone  When [`ContentSummary::is_cross_post`] is `true` and `cross_post` is `None`, the source is unreachable for this reader. There are exactly two causes — it was deleted, or it lives in a community the reader cannot see — and they are **deliberately undifferentiated**: disclosing the reason would leak the existence of private content. The client renders the same empty card in both cases (§8).
+ * The source a cross-post points at, resolved for the requesting reader.  **This is a reference resolved at read time, never a stored copy** (COMMUNITY_PLAN.md §8): the cross-post row keeps only the source's id, so an edit, a delete, or a move behind a private door all take effect immediately. The fields here are everything the card needs.  ## `None` in [`ContentSummary::cross_post`] is the tombstone  When [`ContentSummary::is_cross_post`] is `true` and `cross_post` is `None`, the source is unreachable for this reader. There are exactly two causes — it was deleted, or it lives in a community the reader cannot see — and they are **deliberately undifferentiated**: disclosing the reason would leak the existence of private content. The client renders the same empty card in both cases (§8).
  *
  * @param author 
  * @param id The encoded external id (`c_...`) of the source content.
+ * @param attachments Attachments belonging to the source content, loaded in bulk for list endpoints.
+ * @param body Resolved source body. Defaults to empty when decoding responses from older servers.
+ * @param bodyFormat `\"markdown\"` or `\"plain\"`. Defaults to empty when decoding responses from older servers.
  * @param community 
  * @param title Resolved from the source; the cross-post row stores no title of its own. `None` is a legitimate title on the source, not a tombstone.
  */
@@ -42,6 +46,18 @@ public data class CrossPostPreviewSummary (
     /* The encoded external id (`c_...`) of the source content. */
     @SerialName(value = "id")
     val id: kotlin.String,
+
+    /* Attachments belonging to the source content, loaded in bulk for list endpoints. */
+    @SerialName(value = "attachments")
+    val attachments: kotlin.collections.List<UploadResponse>? = null,
+
+    /* Resolved source body. Defaults to empty when decoding responses from older servers. */
+    @SerialName(value = "body")
+    val body: kotlin.String? = null,
+
+    /* `\"markdown\"` or `\"plain\"`. Defaults to empty when decoding responses from older servers. */
+    @SerialName(value = "body_format")
+    val bodyFormat: kotlin.String? = null,
 
     @SerialName(value = "community")
     val community: CommunityRefSummary? = null,

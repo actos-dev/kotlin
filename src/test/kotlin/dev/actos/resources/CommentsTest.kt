@@ -326,6 +326,71 @@ class CommentsTest {
         }
 
     @Test
+    fun testUpdateCommentAttachmentsJsonAndMultipart() =
+        runTest {
+            // 1. Remove attachments only (JSON, body omitted)
+            server.enqueue(MockResponse().setResponseCode(200).setBody(commentJson("c_att", "Unchanged body")))
+            client.comments().update("c_att", removeAttachmentIds = listOf("f_c1"))
+            val recRemove = server.takeRequest(5, TimeUnit.SECONDS)
+            assertNotNull(recRemove)
+            assertEquals("PATCH", recRemove!!.method)
+            assertEquals("/comments/c_att", recRemove.path)
+            assertTrue(recRemove.getHeader("Content-Type")?.startsWith("application/json") == true)
+            assertEquals("""{"remove_attachment_ids":["f_c1"]}""", recRemove.body.readUtf8())
+
+            // 2. Add images only (multipart with empty {} payload)
+            server.enqueue(MockResponse().setResponseCode(200).setBody(commentJson("c_att", "Unchanged body")))
+            client.comments().update(
+                "c_att",
+                files = listOf(UploadSource.FromBytes("c-img".toByteArray(), "note.png")),
+            )
+            val recAdd = server.takeRequest(5, TimeUnit.SECONDS)
+            assertTrue(recAdd!!.getHeader("Content-Type")?.startsWith("multipart/form-data") == true)
+            val addBody = recAdd.body.readUtf8()
+            assertTrue(addBody.contains("name=\"payload\""))
+            assertTrue(addBody.contains("\r\n\r\n{}\r\n"))
+            assertTrue(addBody.contains("name=\"files\"; filename=\"note.png\""))
+            assertTrue(addBody.contains("c-img"))
+
+            // 3. Body + remove + add (multipart)
+            server.enqueue(MockResponse().setResponseCode(200).setBody(commentJson("c_att", "Edited")))
+            val updated =
+                client.comments().update(
+                    id = "c_att",
+                    body = "Edited",
+                    removeAttachmentIds = listOf("f_c1"),
+                    files = listOf(UploadSource.FromBytes("c-new".toByteArray(), "new.jpg")),
+                )
+            assertEquals("Edited", updated.body)
+            val recBoth = server.takeRequest(5, TimeUnit.SECONDS)
+            val bothBody = recBoth!!.body.readUtf8()
+            assertTrue(bothBody.contains("\"body\":\"Edited\""))
+            assertTrue(bothBody.contains("\"remove_attachment_ids\":[\"f_c1\"]"))
+            assertTrue(bothBody.contains("name=\"files\"; filename=\"new.jpg\""))
+        }
+
+    @Test
+    fun testBlockingUpdateCommentAttachments() {
+        server.enqueue(MockResponse().setResponseCode(200).setBody(commentJson("c_blk", "Body")))
+        val blocking = dev.actos.blocking.BlockingActos(client)
+        blocking.comments().update(
+            id = "c_blk",
+            body = null,
+            removeAttachmentIds = listOf("f_rm"),
+            files = listOf(UploadSource.FromBytes("x".toByteArray(), "x.png")),
+        )
+        val rec = server.takeRequest(5, TimeUnit.SECONDS)
+        assertNotNull(rec)
+        assertEquals("PATCH", rec!!.method)
+        assertEquals("/comments/c_blk", rec.path)
+        assertTrue(rec.getHeader("Content-Type")?.startsWith("multipart/form-data") == true)
+        val body = rec.body.readUtf8()
+        assertFalse(body.contains("\"body\""))
+        assertTrue(body.contains("\"remove_attachment_ids\":[\"f_rm\"]"))
+        assertTrue(body.contains("name=\"files\"; filename=\"x.png\""))
+    }
+
+    @Test
     fun testDeleteComment() =
         runTest {
             server.enqueue(MockResponse().setResponseCode(204))

@@ -8,9 +8,13 @@ import dev.actos.model.CommentNodeResponse
 import dev.actos.model.CommentThreadResponse
 import dev.actos.model.ContentSummary
 import dev.actos.model.CreateCommentRequest
-import dev.actos.model.UpdateCommentRequest
 import dev.actos.paginateFlow
 import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.UUID
 
 public class CommentsResource internal constructor(
@@ -145,23 +149,47 @@ public class CommentsResource internal constructor(
     }
 
     /**
-     * Updates an existing comment's body.
+     * Updates an existing comment's body and/or attachments.
      *
-     * Requires authentication (`[A]`) and author permissions.
+     * Requires authentication (`[A]`) and author permissions. At least one of [body],
+     * [removeAttachmentIds], or [files] must be provided.
+     *
+     * When [files] is empty the request is sent as `application/json`. When [files] is
+     * non-empty it is sent as `multipart/form-data` with a required `payload` JSON part
+     * (`{}` when only adding images) plus repeated `files` parts (max 4 images total after edit).
      *
      * @param id The comment ID.
-     * @param body The updated comment body text.
+     * @param body Optional updated comment body text; `null` keeps the current text.
+     * @param removeAttachmentIds Optional external attachment IDs (`f_...`) to remove.
+     * @param files Optional images to append (up to 4 total after the edit).
      * @return [ContentSummary] representing the updated comment.
      */
     public suspend fun update(
         id: String,
-        body: String,
+        body: String? = null,
+        removeAttachmentIds: List<String>? = null,
+        files: List<UploadSource> = emptyList(),
     ): ContentSummary {
-        val request = UpdateCommentRequest(body = body)
+        val jsonMap =
+            buildMap<String, JsonElement> {
+                if (body != null) {
+                    put("body", JsonPrimitive(body))
+                }
+                if (!removeAttachmentIds.isNullOrEmpty()) {
+                    put("remove_attachment_ids", JsonArray(removeAttachmentIds.map { JsonPrimitive(it) }))
+                }
+            }
+        val payloadJson = JsonObject(jsonMap).toString()
+        val requestBody =
+            if (files.isEmpty()) {
+                payloadJson.toRequestBody(JSON_MEDIA_TYPE)
+            } else {
+                buildContentMultipartBody(payloadJson, files)
+            }
         val response =
             transport.patch(
                 path = "/comments/$id",
-                body = request.toJsonRequestBody(),
+                body = requestBody,
             )
         return response.parseJson()
     }

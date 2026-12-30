@@ -325,6 +325,80 @@ class PostsTest {
         }
 
     @Test
+    fun testUpdatePostAttachmentsJsonAndMultipart() =
+        runTest {
+            // 1. Remove attachments only (JSON)
+            server.enqueue(MockResponse().setResponseCode(200).setBody(postJson(id = "p_att")))
+            client.posts().update("p_att", removeAttachmentIds = listOf("f_old_1", "f_old_2"))
+            val recRemove = server.takeRequest(5, TimeUnit.SECONDS)
+            assertNotNull(recRemove)
+            assertEquals("PATCH", recRemove!!.method)
+            assertEquals("/posts/p_att", recRemove.path)
+            assertTrue(recRemove.getHeader("Content-Type")?.startsWith("application/json") == true)
+            assertEquals("""{"remove_attachment_ids":["f_old_1","f_old_2"]}""", recRemove.body.readUtf8())
+
+            // 2. Empty removeAttachmentIds list is omitted
+            server.enqueue(MockResponse().setResponseCode(200).setBody(postJson(id = "p_att")))
+            client.posts().update("p_att", title = "Only title", removeAttachmentIds = emptyList())
+            val recOmit = server.takeRequest(5, TimeUnit.SECONDS)
+            assertEquals("""{"title":"Only title"}""", recOmit!!.body.readUtf8())
+
+            // 3. Add images only (multipart with empty {} payload)
+            server.enqueue(MockResponse().setResponseCode(200).setBody(postJson(id = "p_att")))
+            val file1 = UploadSource.FromBytes("img-one".toByteArray(), "one.png")
+            val file2 = UploadSource.FromBytes("img-two".toByteArray(), "two.png")
+            client.posts().update("p_att", files = listOf(file1, file2))
+            val recAdd = server.takeRequest(5, TimeUnit.SECONDS)
+            assertNotNull(recAdd)
+            assertEquals("PATCH", recAdd!!.method)
+            assertTrue(recAdd.getHeader("Content-Type")?.startsWith("multipart/form-data") == true)
+            val addBody = recAdd.body.readUtf8()
+            assertTrue(addBody.contains("name=\"payload\""))
+            assertTrue(addBody.contains("\r\n\r\n{}\r\n"))
+            assertTrue(addBody.contains("name=\"files\"; filename=\"one.png\""))
+            assertTrue(addBody.contains("img-one"))
+            assertTrue(addBody.contains("name=\"files\"; filename=\"two.png\""))
+            assertTrue(addBody.contains("img-two"))
+
+            // 4. Replace: fields + remove + add (multipart)
+            server.enqueue(MockResponse().setResponseCode(200).setBody(postJson(id = "p_att", title = "Replaced")))
+            val updated =
+                client.posts().update(
+                    id = "p_att",
+                    title = "Replaced",
+                    removeAttachmentIds = listOf("f_old_1"),
+                    files = listOf(UploadSource.FromBytes("img-new".toByteArray(), "new.webp")),
+                )
+            assertEquals("Replaced", updated.title)
+            val recReplace = server.takeRequest(5, TimeUnit.SECONDS)
+            assertTrue(recReplace!!.getHeader("Content-Type")?.startsWith("multipart/form-data") == true)
+            val replaceBody = recReplace.body.readUtf8()
+            assertTrue(replaceBody.contains("\"title\":\"Replaced\""))
+            assertTrue(replaceBody.contains("\"remove_attachment_ids\":[\"f_old_1\"]"))
+            assertTrue(replaceBody.contains("name=\"files\"; filename=\"new.webp\""))
+            assertTrue(replaceBody.contains("img-new"))
+        }
+
+    @Test
+    fun testBlockingUpdatePostAttachments() {
+        server.enqueue(MockResponse().setResponseCode(200).setBody(postJson(id = "p_blk")))
+        val blocking = dev.actos.blocking.BlockingActos(client)
+        blocking.posts().update(
+            id = "p_blk",
+            removeAttachmentIds = listOf("f_1"),
+            files = listOf(UploadSource.FromBytes("b".toByteArray(), "b.png")),
+        )
+        val rec = server.takeRequest(5, TimeUnit.SECONDS)
+        assertNotNull(rec)
+        assertEquals("PATCH", rec!!.method)
+        assertEquals("/posts/p_blk", rec.path)
+        assertTrue(rec.getHeader("Content-Type")?.startsWith("multipart/form-data") == true)
+        val body = rec.body.readUtf8()
+        assertTrue(body.contains("\"remove_attachment_ids\":[\"f_1\"]"))
+        assertTrue(body.contains("name=\"files\"; filename=\"b.png\""))
+    }
+
+    @Test
     fun testPostViewCountsAndReportViews() =
         runTest {
             val viewCountJson =

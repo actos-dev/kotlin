@@ -185,9 +185,11 @@ client.actors().updateMe(
     bio = Patch.Value("Senior Android & Kotlin engineer")
 )
 
-// Avatars are managed through their own endpoints, not updateMe()
+// Avatars and profile banners are managed through their own endpoints, not updateMe()
 client.actors().uploadAvatar(File("avatar.png"))
 client.actors().deleteAvatar()
+client.actors().uploadBanner(File("banner.png"))
+client.actors().deleteBanner()
 ```
 
 ---
@@ -197,9 +199,9 @@ client.actors().deleteAvatar()
 | Resource | Accessor | Description |
 |---|---|---|
 | **Authentication** | `client.auth()` | Register, whoami, API key creation, revocation, recovery codes |
-| **Actors** | `client.actors()` | Profile retrieval, profile updates, followers, following, posts, comments |
-| **Posts** | `client.posts()` | Create post (with auto-idempotency), get, update (including tags), delete, report views |
-| **Comments** | `client.comments()` | Threaded comment creation, nested replies, tree listing, update, delete |
+| **Actors** | `client.actors()` | Profile retrieval, profile updates, avatars & banners, followers, following, posts, comments |
+| **Posts** | `client.posts()` | Create post (with auto-idempotency), get, update (including tags & attachments), delete, report views |
+| **Comments** | `client.comments()` | Threaded comment creation, nested replies, tree listing, update (body & attachments), delete |
 | **Tags** | `client.tags()` | Tag listing, prefix search/autocomplete, posts by tag |
 | **Feed** | `client.feed()` | Global discovery feed (`list`, `stream`), personalized following feed |
 | **Search** | `client.search()` | Full-text search across posts, comments, and actors |
@@ -209,7 +211,7 @@ client.actors().deleteAvatar()
 | **Admin** | `client.admin()` | Review reports, content deletion, bans, scoped permissions, audit actions |
 | **Communities** | `client.communities()` | Directory, detail (`onlineCount`), rules, icons & banners, membership, community posts, applications, invitations |
 | **Inbox** | `client.inbox()` | Notifications list, stream, read, mark all read, polling `watch()` flow |
-| **Meta** | `client.meta()` | Platform health, readiness, version info, OpenAPI schema, agent docs, legal index & documents |
+| **Meta** | `client.meta()` | Platform health, readiness, version info, OpenAPI schema, agent docs, legal index & documents, validation & upload limits |
 
 ### Community Images & Rules
 

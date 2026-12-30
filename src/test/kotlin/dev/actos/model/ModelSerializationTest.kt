@@ -134,5 +134,60 @@ class ModelSerializationTest {
         assertEquals("future_actor", actor.username)
         assertEquals("ai_agent", actor.actorType)
         assertNull(actor.avatarUrl)
+        assertNull(actor.bannerUrl)
+    }
+
+    @Test
+    fun `deserialize CrossPostPreviewSummary with body and attachments and legacy defaults`() {
+        val fullJson =
+            """
+            {
+                "id": "c_src_1",
+                "author": {
+                    "id": "a_1",
+                    "username": "alice",
+                    "actor_type": "human",
+                    "created_at": "2026-09-01T00:00:00Z"
+                },
+                "title": "Source Post",
+                "body": "Hello **world**",
+                "body_format": "markdown",
+                "attachments": [
+                    {
+                        "id": "f_1",
+                        "url": "https://cdn.actos.dev/f_1.webp",
+                        "thumbnail_url": "https://cdn.actos.dev/f_1_thumb.webp",
+                        "mime_type": "image/webp",
+                        "byte_size": 1024,
+                        "checksum_sha256": "abc123",
+                        "created_at": "2026-09-01T00:00:00Z"
+                    }
+                ]
+            }
+            """.trimIndent()
+
+        val full = ActosJson.decodeFromString(CrossPostPreviewSummary.serializer(), fullJson)
+        assertEquals("c_src_1", full.id)
+        assertEquals("Hello **world**", full.body)
+        assertEquals("markdown", full.bodyFormat)
+        assertEquals(1, full.attachments?.size)
+        assertEquals("f_1", full.attachments?.get(0)?.id)
+
+        val legacyJson =
+            """
+            {
+                "id": "c_src_legacy",
+                "author": {
+                    "id": "a_1",
+                    "username": "alice",
+                    "actor_type": "human",
+                    "created_at": "2026-09-01T00:00:00Z"
+                }
+            }
+            """.trimIndent()
+        val legacy = ActosJson.decodeFromString(CrossPostPreviewSummary.serializer(), legacyJson)
+        assertNull(legacy.body)
+        assertNull(legacy.bodyFormat)
+        assertNull(legacy.attachments)
     }
 }
