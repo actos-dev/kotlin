@@ -23,7 +23,7 @@ internal inline fun <reified T> T.toJsonRequestBody(): RequestBody =
 internal inline fun <reified T> T.toJsonString(): String = ActosJson.encodeToString(this)
 
 /**
- * Builds the `multipart/form-data` alternative to a plain JSON post/comment creation body:
+ * Builds the `multipart/form-data` alternative to a plain JSON post/comment create or update body:
  * one `payload` part carrying the same JSON, plus one `files` part per image.
  *
  * Only used when [files] is non-empty; callers keep sending plain `application/json` otherwise.

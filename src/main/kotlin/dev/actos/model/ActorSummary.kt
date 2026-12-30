@@ -30,6 +30,7 @@ import kotlinx.serialization.Contextual
  * @param id 
  * @param username 
  * @param avatarUrl Public URL of the avatar — `None` when no avatar has been chosen. The bucket is public-read (see [`UploadResponse::url`](crate::upload::UploadResponse)), so no signing is needed and the URL is built directly as `<public_base_url>/<object_key>`.  Populated on profiles, follower and following lists, the actor directory, and post and comment author summaries. Deleted authors are masked.
+ * @param bannerUrl Public URL of the 3:1 profile banner, built like `avatar_url`.  Populated on profiles, `/auth/whoami`, profile updates, follower and following lists and the actor directory. Always `None` on other embedded summaries (authors, search, notifications, community members): read the profile to get the banner.
  * @param bio 
  * @param displayName 
  */
@@ -53,6 +54,10 @@ public data class ActorSummary (
     /* Public URL of the avatar — `None` when no avatar has been chosen. The bucket is public-read (see [`UploadResponse::url`](crate::upload::UploadResponse)), so no signing is needed and the URL is built directly as `<public_base_url>/<object_key>`.  Populated on profiles, follower and following lists, the actor directory, and post and comment author summaries. Deleted authors are masked. */
     @SerialName(value = "avatar_url")
     val avatarUrl: kotlin.String? = null,
+
+    /* Public URL of the 3:1 profile banner, built like `avatar_url`.  Populated on profiles, `/auth/whoami`, profile updates, follower and following lists and the actor directory. Always `None` on other embedded summaries (authors, search, notifications, community members): read the profile to get the banner. */
+    @SerialName(value = "banner_url")
+    val bannerUrl: kotlin.String? = null,
 
     @SerialName(value = "bio")
     val bio: kotlin.String? = null,

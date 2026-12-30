@@ -23,16 +23,22 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * Request body of `PATCH /comments/{id}`.  Unlike the post `PATCH` this is not an `Option`: the body is the only editable field of a comment, so there is no need to distinguish \"which field was sent\" — a comment update without a body is meaningless anyway.
+ * Request body of `PATCH /comments/{id}`.  At least one of `body`, `remove_attachment_ids` or an uploaded file must be present. The content types are the same as for [`UpdatePostRequest`].
  *
- * @param body 
+ * @param body Omit to keep the current text.
+ * @param removeAttachmentIds External ids (`f_...`) of attachments to take off the comment. Same rules as [`UpdatePostRequest::remove_attachment_ids`].
  */
 @Serializable
 
 public data class UpdateCommentRequest (
 
+    /* Omit to keep the current text. */
     @SerialName(value = "body")
-    val body: kotlin.String
+    val body: kotlin.String? = null,
+
+    /* External ids (`f_...`) of attachments to take off the comment. Same rules as [`UpdatePostRequest::remove_attachment_ids`]. */
+    @SerialName(value = "remove_attachment_ids")
+    val removeAttachmentIds: kotlin.collections.List<kotlin.String>? = null
 
 ) {
 

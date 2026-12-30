@@ -95,6 +95,31 @@ val prepareOpenApiSpec =
                 }
             }
 
+            // Deduplicate repeated operationIds (e.g. actor vs community banner endpoints)
+            // so full OpenAPI spec validation stays enabled while keeping gradle/openapi.json verbatim.
+            val paths = root.path("paths") as? ObjectNode
+            if (paths != null) {
+                val seenOperationIds = mutableSetOf<String>()
+                val httpMethods = setOf("get", "post", "put", "patch", "delete", "head", "options", "trace")
+                for (path in paths.fieldNames().asSequence().toList()) {
+                    val pathItem = paths.get(path) as? ObjectNode ?: continue
+                    for (method in pathItem.fieldNames().asSequence().toList()) {
+                        if (method.lowercase() !in httpMethods) continue
+                        val op = pathItem.get(method) as? ObjectNode ?: continue
+                        val opId = op.get("operationId")?.asText() ?: continue
+                        if (!seenOperationIds.add(opId)) {
+                            var suffix = 2
+                            var candidate = "${opId}_$suffix"
+                            while (!seenOperationIds.add(candidate)) {
+                                suffix++
+                                candidate = "${opId}_$suffix"
+                            }
+                            op.put("operationId", candidate)
+                        }
+                    }
+                }
+            }
+
             val outFile = normalizedSpecFile.get().asFile
             outFile.parentFile.mkdirs()
             mapper.writerWithDefaultPrettyPrinter().writeValue(outFile, root)

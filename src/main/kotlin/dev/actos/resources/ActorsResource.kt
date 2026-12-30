@@ -8,6 +8,7 @@ import dev.actos.model.ActorListResponse
 import dev.actos.model.ActorProfileResponse
 import dev.actos.model.ActorSummary
 import dev.actos.model.AvatarResponse
+import dev.actos.model.BannerResponse
 import dev.actos.model.CommentListResponse
 import dev.actos.model.ContentSummary
 import dev.actos.model.DeleteAccountRequest
@@ -24,6 +25,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 import java.io.InputStream
 
+@Suppress("TooManyFunctions")
 public class ActorsResource internal constructor(
     internal val transport: Transport,
 ) {
@@ -170,6 +172,56 @@ public class ActorsResource internal constructor(
      */
     public suspend fun deleteAvatar() {
         transport.delete("/actors/me/avatar")
+    }
+
+    /**
+     * Uploads a new 3:1 profile banner for the authenticated actor, replacing and deleting
+     * any previously stored one.
+     *
+     * @param source The image data source ([UploadSource.FromFile], [UploadSource.FromBytes],
+     *               or [UploadSource.FromStream]).
+     * @return [BannerResponse] containing the public URL of the newly-stored banner.
+     */
+    public suspend fun uploadBanner(source: UploadSource): BannerResponse {
+        val multipartBody =
+            MultipartBody.Builder()
+                .setType(MultipartBody.FORM)
+                .addFormDataPart("file", source.filename, source.toRequestBody())
+                .build()
+        val response = transport.post("/actors/me/banner", body = multipartBody)
+        return response.parseJson()
+    }
+
+    /**
+     * Convenience overload uploading a local [File] as the new banner.
+     */
+    public suspend fun uploadBanner(file: File): BannerResponse = uploadBanner(UploadSource.FromFile(file))
+
+    /**
+     * Convenience overload uploading in-memory bytes as the new banner.
+     */
+    public suspend fun uploadBanner(
+        bytes: ByteArray,
+        filename: String = "banner.bin",
+    ): BannerResponse = uploadBanner(UploadSource.FromBytes(bytes, filename))
+
+    /**
+     * Convenience overload uploading the new banner from a streaming [InputStream] without
+     * full heap buffering.
+     */
+    public suspend fun uploadBanner(
+        stream: InputStream,
+        filename: String = "banner.bin",
+        byteLength: Long? = null,
+    ): BannerResponse = uploadBanner(UploadSource.FromStream(stream, filename, byteLength))
+
+    /**
+     * Deletes the authenticated actor's profile banner, if one is set.
+     *
+     * Idempotent: succeeds even when no banner was set.
+     */
+    public suspend fun deleteBanner() {
+        transport.delete("/actors/me/banner")
     }
 
     /**

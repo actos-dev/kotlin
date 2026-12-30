@@ -23,9 +23,10 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * Request body of `PATCH /posts/{id}`.  Deliberately `Option<String>` and NOT `Option<Option<String>>`: a post's `title` is `NOT NULL` at the schema level, so there is no \"clear it\" state — only \"leave it alone\" (`None`) versus \"update it\" (`Some(v)`). The double-`Option` pattern of [`UpdateProfileRequest`](crate::actor::UpdateProfileRequest) is unnecessary here.
+ * Request body of `PATCH /posts/{id}`.  Deliberately `Option<String>` and NOT `Option<Option<String>>`: a post's `title` is `NOT NULL` at the schema level, so there is no \"clear it\" state — only \"leave it alone\" (`None`) versus \"update it\" (`Some(v)`). The double-`Option` pattern of [`UpdateProfileRequest`](crate::actor::UpdateProfileRequest) is unnecessary here.  Images can be changed in the same request. Send this as `application/json` to edit fields and remove images, or as `multipart/form-data` (this JSON as the `payload` part plus `files` parts) to add images too.
  *
  * @param body 
+ * @param removeAttachmentIds External ids (`f_...`) of attachments to take off the post. Omit to keep every image. An id that is not a current attachment of this post fails the whole request with `404`.
  * @param tags Replacement tags. Omit to keep existing tags, or send an empty array to clear them.
  * @param title 
  */
@@ -35,6 +36,10 @@ public data class UpdatePostRequest (
 
     @SerialName(value = "body")
     val body: kotlin.String? = null,
+
+    /* External ids (`f_...`) of attachments to take off the post. Omit to keep every image. An id that is not a current attachment of this post fails the whole request with `404`. */
+    @SerialName(value = "remove_attachment_ids")
+    val removeAttachmentIds: kotlin.collections.List<kotlin.String>? = null,
 
     /* Replacement tags. Omit to keep existing tags, or send an empty array to clear them. */
     @SerialName(value = "tags")

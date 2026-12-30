@@ -11,6 +11,7 @@ import dev.actos.model.ActorProfileResponse
 import dev.actos.model.ActorSummary
 import dev.actos.model.ApiKeySummary
 import dev.actos.model.AvatarResponse
+import dev.actos.model.BannerResponse
 import dev.actos.model.CommentDetailResponse
 import dev.actos.model.CommentNodeResponse
 import dev.actos.model.ContentSummary
@@ -75,6 +76,7 @@ public class BlockingAuthResource internal constructor(
         }
 }
 
+@Suppress("TooManyFunctions")
 public class BlockingActorsResource internal constructor(
     private val delegate: ActorsResource,
 ) {
@@ -139,6 +141,31 @@ public class BlockingActorsResource internal constructor(
         }
 
     public fun deleteAvatar(): Unit = runBlocking { delegate.deleteAvatar() }
+
+    public fun uploadBanner(source: UploadSource): BannerResponse = runBlocking { delegate.uploadBanner(source) }
+
+    public fun uploadBanner(file: File): BannerResponse = runBlocking { delegate.uploadBanner(file) }
+
+    @JvmOverloads
+    public fun uploadBanner(
+        bytes: ByteArray,
+        filename: String = "banner.bin",
+    ): BannerResponse =
+        runBlocking {
+            delegate.uploadBanner(bytes, filename)
+        }
+
+    @JvmOverloads
+    public fun uploadBanner(
+        stream: InputStream,
+        filename: String = "banner.bin",
+        byteLength: Long? = null,
+    ): BannerResponse =
+        runBlocking {
+            delegate.uploadBanner(stream, filename, byteLength)
+        }
+
+    public fun deleteBanner(): Unit = runBlocking { delegate.deleteBanner() }
 
     @JvmOverloads
     public fun deleteMe(password: String? = null): Unit = runBlocking { delegate.deleteMe(password) }
@@ -250,9 +277,11 @@ public class BlockingPostsResource internal constructor(
         title: String? = null,
         body: String? = null,
         tags: List<String>? = null,
+        removeAttachmentIds: List<String>? = null,
+        files: List<UploadSource> = emptyList(),
     ): ContentSummary =
         runBlocking {
-            delegate.update(id, title, body, tags)
+            delegate.update(id, title, body, tags, removeAttachmentIds, files)
         }
 
     @JvmOverloads
@@ -309,12 +338,15 @@ public class BlockingCommentsResource internal constructor(
 
     public fun get(id: String): CommentDetailResponse = runBlocking { delegate.get(id) }
 
+    @JvmOverloads
     public fun update(
         id: String,
-        body: String,
+        body: String? = null,
+        removeAttachmentIds: List<String>? = null,
+        files: List<UploadSource> = emptyList(),
     ): ContentSummary =
         runBlocking {
-            delegate.update(id, body)
+            delegate.update(id, body, removeAttachmentIds, files)
         }
 
     public fun delete(id: String): Unit = runBlocking { delegate.delete(id) }

@@ -253,6 +253,64 @@ class ErrorsTest {
     }
 
     @Test
+    fun testValidationAndConflictExceptionsExposeFieldErrors() {
+        val validationJson =
+            """
+            {
+                "type": "https://api.actos.dev/errors/validation-failed",
+                "title": "Validation Failed",
+                "status": 400,
+                "code": "VALIDATION_FAILED",
+                "detail": "Community name contains invalid characters.",
+                "request_id": "req_field_01",
+                "errors": [
+                    {
+                        "field": "name",
+                        "reason": "invalid_characters",
+                        "message": "Only lowercase ASCII letters, digits, and hyphens are allowed.",
+                        "invalid_chars": ["!", "Ö"]
+                    }
+                ]
+            }
+            """.trimIndent()
+
+        val valEx = createApiException(mockResponse(400), validationJson)
+        assertTrue(valEx is ValidationException)
+        assertEquals(1, valEx.errors.size)
+        val fieldErr = valEx.errors[0]
+        assertEquals("name", fieldErr.field)
+        assertEquals("invalid_characters", fieldErr.reason)
+        assertEquals("Only lowercase ASCII letters, digits, and hyphens are allowed.", fieldErr.message)
+        assertEquals(listOf("!", "Ö"), fieldErr.invalidChars)
+
+        val conflictJson =
+            """
+            {
+                "code": "CONFLICT",
+                "status": 409,
+                "detail": "Community name already taken.",
+                "errors": [
+                    {
+                        "field": "name",
+                        "reason": "already_taken",
+                        "message": "Choose a different community name."
+                    }
+                ]
+            }
+            """.trimIndent()
+
+        val conflictEx = createApiException(mockResponse(409), conflictJson)
+        assertTrue(conflictEx is ConflictException)
+        assertEquals(1, conflictEx.errors.size)
+        assertEquals("already_taken", conflictEx.errors[0].reason)
+        assertNull(conflictEx.errors[0].invalidChars)
+
+        // Omitted errors defaults to empty list
+        val noErrorsEx = createApiException(mockResponse(400), """{"code":"VALIDATION_FAILED","status":400}""")
+        assertTrue(noErrorsEx.errors.isEmpty())
+    }
+
+    @Test
     fun testMockWebServerThrowsTypedExceptions() =
         runTest {
             val transport = Transport(baseUrl = server.url("/"), maxRetries = 0)

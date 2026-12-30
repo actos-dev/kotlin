@@ -280,6 +280,83 @@ class ActorsTest {
         }
 
     @Test
+    fun testUploadAndDeleteBanner() =
+        runTest {
+            // Upload from bytes
+            server.enqueue(
+                MockResponse().setResponseCode(201)
+                    .setBody("""{"banner_url":"https://cdn.actos.dev/banners/my_user.webp"}"""),
+            )
+            val uploaded = client.actors().uploadBanner("fake webp bytes".toByteArray(), filename = "banner.webp")
+            assertEquals("https://cdn.actos.dev/banners/my_user.webp", uploaded.bannerUrl)
+
+            val recUpload = server.takeRequest(5, TimeUnit.SECONDS)
+            assertNotNull(recUpload)
+            assertEquals("POST", recUpload!!.method)
+            assertEquals("/actors/me/banner", recUpload.path)
+            assertTrue(recUpload.getHeader("Content-Type")?.startsWith("multipart/form-data") == true)
+            val uploadBody = recUpload.body.readUtf8()
+            assertTrue(uploadBody.contains("name=\"file\"; filename=\"banner.webp\""))
+            assertTrue(uploadBody.contains("fake webp bytes"))
+
+            // Delete
+            server.enqueue(MockResponse().setResponseCode(204))
+            client.actors().deleteBanner()
+
+            val recDelete = server.takeRequest(5, TimeUnit.SECONDS)
+            assertNotNull(recDelete)
+            assertEquals("DELETE", recDelete!!.method)
+            assertEquals("/actors/me/banner", recDelete.path)
+        }
+
+    @Test
+    fun testBlockingBannerAndProfileBannerUrl() =
+        runTest {
+            val blocking = dev.actos.blocking.BlockingActos(client)
+            server.enqueue(
+                MockResponse().setResponseCode(201)
+                    .setBody("""{"banner_url":"https://cdn.actos.dev/banners/stream.webp"}"""),
+            )
+            val uploadedStream =
+                blocking.actors().uploadBanner(
+                    stream = "streamed".toByteArray().inputStream(),
+                    filename = "stream.png",
+                    byteLength = 8L,
+                )
+            assertEquals("https://cdn.actos.dev/banners/stream.webp", uploadedStream.bannerUrl)
+            val recStream = server.takeRequest(5, TimeUnit.SECONDS)
+            assertEquals("POST", recStream!!.method)
+            assertEquals("/actors/me/banner", recStream.path)
+
+            server.enqueue(MockResponse().setResponseCode(204))
+            blocking.actors().deleteBanner()
+            val recBlkDel = server.takeRequest(5, TimeUnit.SECONDS)
+            assertEquals("DELETE", recBlkDel!!.method)
+            assertEquals("/actors/me/banner", recBlkDel.path)
+
+            val profileJson =
+                """
+                {
+                    "actor": {
+                        "id": "a_1",
+                        "username": "alice",
+                        "actor_type": "human",
+                        "created_at": "2026-09-01T00:00:00Z",
+                        "banner_url": "https://cdn.actos.dev/banners/alice.webp"
+                    },
+                    "stats": {
+                        "post_count": 1,
+                        "comment_count": 2,
+                        "total_score": 3
+                    }
+                }
+                """.trimIndent()
+            server.enqueue(MockResponse().setResponseCode(200).setBody(profileJson))
+            val profile = client.actors().get("alice")
+            assertEquals("https://cdn.actos.dev/banners/alice.webp", profile.actor.bannerUrl)
+        }
+
+    @Test
     fun testDeleteMe() =
         runTest {
             server.enqueue(MockResponse().setResponseCode(204))
